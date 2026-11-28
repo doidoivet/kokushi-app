@@ -219,6 +219,8 @@
   .eval-btn[aria-pressed="true"]{background:var(--amber-soft);border-color:#E3C87E;color:#7A5A12}
   .eval-btn:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
   .eval-group{margin:18px 0 4px;font-weight:800;font-size:15.5px}
+  .eval-acc{margin-top:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+  .eval-acc .acc-head{min-height:48px;padding:10px 14px}
 
   /* Accordion（開閉式：自信なし／メモ一覧） */
   .acc-wrap{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card-2);overflow:hidden}
@@ -1414,12 +1416,18 @@ function dailyRand(seedStr){
 }
 function dailyQuestions(){
   var rand = dailyRand("kokushi-daily-" + dailyDateStr());
-  var pool = QUESTIONS.slice();
-  for(var i = pool.length - 1; i > 0; i--){
+  /* 連問ブロックを単位としてシャッフルし、ブロックを割らずに100問まで積む
+     （ブロック単位で足すため101問になることがある。他モードの抽選と同じ扱い） */
+  var blocks = groupIntoBlocks(QUESTIONS);
+  for(var i = blocks.length - 1; i > 0; i--){
     var j = Math.floor(rand() * (i + 1));
-    var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    var t = blocks[i]; blocks[i] = blocks[j]; blocks[j] = t;
   }
-  return pool.slice(0, Math.min(100, pool.length));
+  var out = [];
+  for(var k = 0; k < blocks.length && out.length < 100; k++){
+    for(var m = 0; m < blocks[k].length; m++) out.push(blocks[k][m]);
+  }
+  return out;
 }
 
 /* ================= 牛の成長（端末内の localStorage: kt_cow に保存） =================
@@ -1996,6 +2004,8 @@ function bindAnswerToggle(item, q){
 /* ================= 開閉式（アコーディオン）の状態：初期状態は閉じた状態 ================= */
 var reviewAccordionOpen = false;
 var memoAccordionOpen = false;
+/* 見直しリストの段階グループの開閉状態（初期状態はすべて閉） */
+var evalGroupOpen = {};
 function bindAccordionToggle(headId, bodyId, getOpen, setOpen){
   var head = document.getElementById(headId);
   var body = document.getElementById(bodyId);
@@ -2103,8 +2113,11 @@ function buildReview(){
   EVAL_LEVELS.forEach(function(L, lv){
     var items = all.filter(function(q){ return loadEval()[q.id].lv === lv; });
     if(!items.length) return;
-    html += '<p class="eval-group">' + L.name + '（' + items.length + '問）</p>'
-      + '<div class="btn-row" style="margin:0 0 6px"><button type="button" class="btn secondary" data-solve-lv="' + lv + '">この段階を解き直す（' + items.length + '問）</button></div>'
+    var gOpen = !!evalGroupOpen[lv];
+    html += '<div class="eval-acc">'
+      + accordionHeadHtml("btnEvalLv" + lv, "evalLvBody" + lv, L.name, items.length, gOpen)
+      + '<div class="acc-body" id="evalLvBody' + lv + '"'+(gOpen?"":" hidden")+'>'
+      + '<div class="btn-row" style="margin:6px 0"><button type="button" class="btn secondary" data-solve-lv="' + lv + '">この段階を解き直す（' + items.length + '問）</button></div>'
       + '<ul class="review-list">';
     items.forEach(function(q){
       var stemFull = fmtText(q.q);
@@ -2120,11 +2133,14 @@ function buildReview(){
         + '<div class="review-answer"></div>'
         + '</li>';
     });
-    html += '</ul>';
+    html += '</ul></div></div>';
   });
   html += '</div></div>';
   wrap.innerHTML = html;
   bindAccordionToggle("btnToggleReview", "reviewAccBody", function(){ return reviewAccordionOpen; }, function(v){ reviewAccordionOpen = v; });
+  EVAL_LEVELS.forEach(function(L, lv){
+    bindAccordionToggle("btnEvalLv" + lv, "evalLvBody" + lv, function(){ return !!evalGroupOpen[lv]; }, function(v){ evalGroupOpen[lv] = v; });
+  });
   document.getElementById("btnReviewAll").addEventListener("click", function(){
     startQuiz(evalQuestions(null), "見直し（自己評価した問題）", {kind:"review", noShuffle:true});
   });
