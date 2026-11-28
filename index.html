@@ -348,9 +348,11 @@
   .name-box input:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
 
   .cow-sec{text-align:center}
-  .cow-img{display:block;margin:2px auto 0;max-width:230px;width:72%;height:auto;animation:cowSway 3.6s ease-in-out infinite}
-  @keyframes cowSway{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.02)}}
-  .cow-stage{margin:10px 0 0;font-weight:800;font-size:16.5px}
+  .cow-name{margin:0 0 4px;font-weight:800;font-size:16.5px}
+  .cow-img{display:block;margin:2px auto 0;max-width:230px;width:72%;height:auto;transform-origin:50% 100%;animation:cowBounce 3.2s ease-in-out infinite}
+  @keyframes cowBounce{0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}10%{transform:translateY(2px) rotate(-2deg) scale(1.07,.93)}22%{transform:translateY(-16px) rotate(2.5deg) scale(.95,1.06)}34%{transform:translateY(0) rotate(0deg) scale(1.08,.92)}46%{transform:translateY(-8px) rotate(-2deg) scale(.98,1.03)}58%{transform:translateY(0) rotate(.5deg) scale(1.03,.97)}74%{transform:translateY(-3px) rotate(1.5deg) scale(1,1)}88%{transform:translateY(-1px) rotate(-1deg) scale(1.01,.99)}}
+  .cow-img.cow-jump{animation:cowBounce 3.2s ease-in-out infinite,cowJump .75s ease-out 1}
+  @keyframes cowJump{0%{transform:translateY(0) rotate(0deg) scale(1,1)}28%{transform:translateY(3px) rotate(0deg) scale(1.13,.87)}55%{transform:translateY(-36px) rotate(-3.5deg) scale(.93,1.09)}76%{transform:translateY(-30px) rotate(2deg) scale(.97,1.03)}100%{transform:translateY(0) rotate(0deg) scale(1.05,.95)}}
 
   /* Lock screen */
   .lock-screen{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
@@ -453,8 +455,8 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec cow-sec">
+      <p class="cow-name" id="cowName"></p>
       <img class="cow-img" id="cowImg" alt="" />
-      <p class="cow-stage" id="cowStage">第1段階</p>
     </div>
 
     <div id="resumeWrap"></div>
@@ -1475,13 +1477,24 @@ function updateCow(id, correct){
   if(cur === 0) delete m[id]; else m[id] = cur;
   saveCow(m);
 }
+var cowShownStage = 0;
 function renderCow(){
   var img = document.getElementById("cowImg");
-  var st = document.getElementById("cowStage");
-  if(!img || !st) return;
+  if(!img) return;
+  var nm = document.getElementById("cowName");
+  if(nm){
+    var n = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
+    nm.textContent = n ? n + "の牛" : "";
+    nm.style.display = n ? "" : "none";
+  }
   var s = cowStage();
   img.src = COW_IMAGES[s - 1];
-  st.textContent = "第" + s + "段階";
+  if(cowShownStage && s > cowShownStage){
+    img.classList.remove("cow-jump");
+    void img.offsetWidth;
+    img.classList.add("cow-jump");
+  }
+  cowShownStage = s;
 }
 
 /* ================= 解いた回数（既出）の記録（問題ごとに端末内へ保存： kt_seen = {問題ID: 回答した回数}） ================= */
@@ -3062,7 +3075,7 @@ try{ renderCow(); }catch(e){}
   var nameInput = document.getElementById("nameInput");
   if(nameInput){
     nameInput.value = lsGet("kt_name") || "";
-    nameInput.addEventListener("input", function(){ lsSet("kt_name", nameInput.value); });
+    nameInput.addEventListener("input", function(){ lsSet("kt_name", nameInput.value); renderCow(); });
   }
   (function initNameGate(){
     var gate = document.getElementById("nameGate");
@@ -3078,6 +3091,7 @@ try{ renderCow(); }catch(e){}
       lsSet("kt_name", v);
       var ni = document.getElementById("nameInput");
       if(ni) ni.value = v;
+      renderCow();
       gate.classList.remove("show");
     });
     gateSyncBtn();
