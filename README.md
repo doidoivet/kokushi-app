@@ -5,14 +5,14 @@
 | キャッシュ | 中身 | 現在の世代 |
 |---|---|---|
 | 本体用（`CORE_CACHE`） | index.html・マニフェスト・アイコン | `kt-core-v11` |
-| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v2` |
+| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v3` |
 
 ## push するときのルール
 
 - **本体（index.html 等）だけを更新するとき**：`sw.js` の `CORE_CACHE` の世代だけを上げる。
   データ用キャッシュは残るので、利用者は約98MBのデータを再ダウンロードしません。
 - **問題データ（data/*.json）を更新するとき**：データファイルと一緒に、必ず `sw.js` の
-  `DATA_CACHE` の世代も上げる（例：`kt-data-v1` → `kt-data-v2`）。
+  `DATA_CACHE` の世代も上げる（例：`kt-data-v2` → `kt-data-v3`）。
   旧世代のデータはコピーされずに削除され、次回アクセスで新しいデータだけが入ります。
 - どちらも `sw.js` 自体を変更しないと利用者側で新しい Service Worker に切り替わりません。
   世代を上げたら `index.html` と `sw.js` の両方を push してください。
