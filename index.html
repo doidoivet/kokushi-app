@@ -404,11 +404,13 @@
   .mode-body[hidden]{display:none}
   .mode-body .mode-desc{margin:0 0 4px;color:var(--ink-2);font-size:13.5px}
   /* ==== F4（2026-11-29 追加）：選択肢の除外（消去法） ==== */
-  .choice .elim{margin-left:auto;flex:none;align-self:center;width:46px;height:52px;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-  .choice .elim-c{width:27px;height:27px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:#9aa3a0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1;pointer-events:none}
+  .choice-row{display:flex;align-items:stretch;gap:10px}
+  .choice-row .choice{flex:1 1 0%;min-width:0;width:auto}
+  .elim{flex:none;align-self:center;width:46px;height:52px;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  .elim-c{width:27px;height:27px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:#9aa3a0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1;pointer-events:none}
   .choice.eliminated{opacity:.48}
   .choice.eliminated .ctext{text-decoration:line-through}
-  .choice.eliminated .elim-c{background:#7d8a86;color:#fff;border-color:#7d8a86}
+  .elim.eliminated .elim-c{background:#7d8a86;color:#fff;border-color:#7d8a86}
   /* ==== F3（2026-11-28 追加）：レーダーチャート／キーワード検索／模試モード ==== */
   .f3-radar{max-width:430px;margin:0 auto}
   .f3-radar svg{width:100%;height:auto;display:block}
@@ -2673,7 +2675,7 @@ function renderQuestion(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c,i){
-    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する"><span class="elim-c">×</span></span></button>';
+    html += '<div class="choice-row"><button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span></button><button type="button" class="elim" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
   });
   html += '</div>'
     + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
@@ -2730,6 +2732,9 @@ function renderQuestion(){
       if(elimSet.indexOf(i) >= 0) btn.classList.add("eliminated");
     });
     document.querySelectorAll(".elim").forEach(function(el){
+      if(elimSet.indexOf(parseInt(el.getAttribute("data-elim"), 10)) >= 0) el.classList.add("eliminated");
+    });
+    document.querySelectorAll(".elim").forEach(function(el){
       el.addEventListener("click", function(ev){
         ev.stopPropagation();
         if(session.locked) return;
@@ -2737,12 +2742,15 @@ function renderQuestion(){
         if(!session.elims) session.elims = {};
         var arr = (session.elims[q.id] || []).slice();
         var pos = arr.indexOf(i);
-        var btn = el.closest(".choice");
+        var rowEl = el.closest(".choice-row");
+        var btn = rowEl ? rowEl.querySelector(".choice") : null;
         if(pos >= 0){
           arr.splice(pos, 1);
+          el.classList.remove("eliminated");
           if(btn) btn.classList.remove("eliminated");
         } else {
           arr.push(i);
+          el.classList.add("eliminated");
           if(btn) btn.classList.add("eliminated");
           var pp = session.picked.indexOf(i);
           if(pp >= 0 && isMulti(q)){
@@ -3568,7 +3576,7 @@ function f3RenderExamQ(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c, i){
-    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する"><span class="elim-c">×</span></span></button>';
+    html += '<div class="choice-row"><button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span></button><button type="button" class="elim'+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
   });
   html += '</div>'
     + '<div class="quiz-nav">'
