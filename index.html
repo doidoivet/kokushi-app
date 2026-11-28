@@ -404,10 +404,11 @@
   .mode-body[hidden]{display:none}
   .mode-body .mode-desc{margin:0 0 4px;color:var(--ink-2);font-size:13.5px}
   /* ==== F4（2026-11-29 追加）：選択肢の除外（消去法） ==== */
-  .choice .elim{margin-left:auto;flex:none;align-self:center;width:27px;height:27px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:#9aa3a0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+  .choice .elim{margin-left:auto;flex:none;align-self:center;width:46px;height:52px;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  .choice .elim-c{width:27px;height:27px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:#9aa3a0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1;pointer-events:none}
   .choice.eliminated{opacity:.48}
   .choice.eliminated .ctext{text-decoration:line-through}
-  .choice.eliminated .elim{background:#7d8a86;color:#fff;border-color:#7d8a86}
+  .choice.eliminated .elim-c{background:#7d8a86;color:#fff;border-color:#7d8a86}
   /* ==== F3（2026-11-28 追加）：レーダーチャート／キーワード検索／模試モード ==== */
   .f3-radar{max-width:430px;margin:0 auto}
   .f3-radar svg{width:100%;height:auto;display:block}
@@ -2672,7 +2673,7 @@ function renderQuestion(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c,i){
-    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する">×</span></button>';
+    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する"><span class="elim-c">×</span></span></button>';
   });
   html += '</div>'
     + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
@@ -2690,7 +2691,8 @@ function renderQuestion(){
       confirmBtn.disabled = (n !== need);
     };
     document.querySelectorAll(".choice").forEach(function(btn){
-      btn.addEventListener("click", function(){
+      btn.addEventListener("click", function(ev){
+        if(ev.target && ev.target.closest && ev.target.closest(".elim")) return;
         if(session.locked) return;
         var i = parseInt(btn.getAttribute("data-i"),10);
         var pos = session.picked.indexOf(i);
@@ -2717,7 +2719,7 @@ function renderQuestion(){
     refreshMulti();
   } else {
     document.querySelectorAll(".choice").forEach(function(btn){
-      btn.addEventListener("click", function(){ answer(parseInt(btn.getAttribute("data-i"),10)); });
+      btn.addEventListener("click", function(ev){ if(ev.target && ev.target.closest && ev.target.closest(".elim")) return; answer(parseInt(btn.getAttribute("data-i"),10)); });
     });
   }
 
@@ -3566,7 +3568,7 @@ function f3RenderExamQ(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c, i){
-    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する">×</span></button>';
+    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する"><span class="elim-c">×</span></span></button>';
   });
   html += '</div>'
     + '<div class="quiz-nav">'
@@ -3581,7 +3583,8 @@ function f3RenderExamQ(){
     + '</div>';
   document.getElementById("quizBody").innerHTML = html;
   document.querySelectorAll("#quizBody .choice").forEach(function(btn){
-    btn.addEventListener("click", function(){
+    btn.addEventListener("click", function(ev){
+      if(ev.target && ev.target.closest && ev.target.closest(".elim")) return;
       var i = parseInt(btn.getAttribute("data-i"), 10);
       var cur = ex.list[ex.idx];
       if(isMulti(cur)){
