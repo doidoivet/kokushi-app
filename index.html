@@ -349,9 +349,16 @@
 
   .cow-sec{text-align:center}
   .cow-name{margin:0 0 4px;font-weight:800;font-size:16.5px}
-  .cow-img{display:block;margin:2px auto 0;max-width:230px;width:72%;height:auto;transform-origin:50% 100%;animation:cowBounce 3.2s ease-in-out infinite}
+  .cow-img{display:block;margin:2px auto 0;max-width:230px;width:72%;height:auto;transform-origin:50% 100%;mix-blend-mode:multiply}
+  .cow-img.tier1{animation:cowSwayMini 4.8s ease-in-out infinite}
+  @keyframes cowSwayMini{0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}50%{transform:translateY(-2px) rotate(.7deg) scale(1.006,.996)}}
+  .cow-img.tier2{animation:cowBounceMid 3.9s ease-in-out infinite}
+  @keyframes cowBounceMid{0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}14%{transform:translateY(1px) rotate(-1.2deg) scale(1.04,.96)}30%{transform:translateY(-8px) rotate(1.4deg) scale(.975,1.03)}46%{transform:translateY(0) rotate(0deg) scale(1.045,.96)}64%{transform:translateY(-3px) rotate(-1deg) scale(.99,1.01)}82%{transform:translateY(-1px) rotate(.8deg) scale(1.01,.995)}}
+  .cow-img.tier3{animation:cowBounce 3.2s ease-in-out infinite}
   @keyframes cowBounce{0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}10%{transform:translateY(2px) rotate(-2deg) scale(1.07,.93)}22%{transform:translateY(-16px) rotate(2.5deg) scale(.95,1.06)}34%{transform:translateY(0) rotate(0deg) scale(1.08,.92)}46%{transform:translateY(-8px) rotate(-2deg) scale(.98,1.03)}58%{transform:translateY(0) rotate(.5deg) scale(1.03,.97)}74%{transform:translateY(-3px) rotate(1.5deg) scale(1,1)}88%{transform:translateY(-1px) rotate(-1deg) scale(1.01,.99)}}
-  .cow-img.cow-jump{animation:cowBounce 3.2s ease-in-out infinite,cowJump .75s ease-out 1}
+  .cow-img.tier4{animation:cowBounceBig 2.7s ease-in-out infinite}
+  @keyframes cowBounceBig{0%,100%{transform:translateY(0) rotate(0deg) scale(1,1)}10%{transform:translateY(3px) rotate(-2.6deg) scale(1.1,.9)}24%{transform:translateY(-22px) rotate(3.2deg) scale(.93,1.08)}38%{transform:translateY(0) rotate(0deg) scale(1.11,.9)}52%{transform:translateY(-13px) rotate(-2.6deg) scale(.96,1.05)}66%{transform:translateY(0) rotate(.6deg) scale(1.06,.95)}82%{transform:translateY(-5px) rotate(1.8deg) scale(1,1)}92%{transform:translateY(-1px) rotate(-1.2deg) scale(1.015,.99)}}
+  .cow-img.cow-jump{animation:cowJump .75s ease-out 1}
   @keyframes cowJump{0%{transform:translateY(0) rotate(0deg) scale(1,1)}28%{transform:translateY(3px) rotate(0deg) scale(1.13,.87)}55%{transform:translateY(-36px) rotate(-3.5deg) scale(.93,1.09)}76%{transform:translateY(-30px) rotate(2deg) scale(.97,1.03)}100%{transform:translateY(0) rotate(0deg) scale(1.05,.95)}}
 
   /* Lock screen */
@@ -1489,6 +1496,9 @@ function renderCow(){
   }
   var s = cowStage();
   img.src = COW_IMAGES[s - 1];
+  var tier = s <= 10 ? "tier1" : s <= 25 ? "tier2" : s <= 40 ? "tier3" : "tier4";
+  img.classList.remove("tier1", "tier2", "tier3", "tier4");
+  img.classList.add(tier);
   if(cowShownStage && s > cowShownStage){
     img.classList.remove("cow-jump");
     void img.offsetWidth;
