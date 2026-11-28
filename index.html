@@ -514,8 +514,16 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       <p class="desc" id="filterNote" style="margin:10px 0 0;color:var(--ink-2);font-size:13px"></p>
     </div>
 
+    <!-- F3（2026-11-28 追加）：模試モード -->
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead1" aria-expanded="false" aria-controls="modeBody1"><span class="sec-num">1</span><span class="mode-title">年度別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead7" aria-expanded="false" aria-controls="modeBody7"><span class="sec-num">1</span><span class="mode-title">本番形式</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody7" hidden>
+        <div class="grid years" id="examYearGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead1" aria-expanded="false" aria-controls="modeBody1"><span class="sec-num">2</span><span class="mode-title">年度別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody1" hidden>
         <p class="desc mode-desc">セクション順（必須→A→B→C→D）に全問を通して出題します。</p>
         <div class="grid years" id="yearGrid"></div>
@@ -523,7 +531,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead2" aria-expanded="false" aria-controls="modeBody2"><span class="sec-num">2</span><span class="mode-title">セクション別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead2" aria-expanded="false" aria-controls="modeBody2"><span class="sec-num">3</span><span class="mode-title">セクション別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody2" hidden>
         <p class="desc mode-desc">年度を選んでから、必須・A・B・C・Dのセクションを選ぶと、そのセクションの問題だけを問番号順に解けます。</p>
         <div class="grid years" id="sectionGrid"></div>
@@ -531,7 +539,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">3</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">4</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody3" hidden>
         <p class="desc mode-desc">科目を選んで、その科目の問題だけを順番に解きます。</p>
         <div class="grid subjects" id="subjectGrid"></div>
@@ -539,7 +547,15 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead4" aria-expanded="false" aria-controls="modeBody4"><span class="sec-num">4</span><span class="mode-title">ランダムに解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">分野別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody5" hidden>
+        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
+        <div class="list-picks" id="themeList"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead4" aria-expanded="false" aria-controls="modeBody4"><span class="sec-num">6</span><span class="mode-title">ランダムに解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody4" hidden>
         <p class="desc mode-desc">本番形式の腕試しに。全年度ランダムは全4,007問から10問を抽出します。</p>
         <div class="list-picks">
@@ -551,32 +567,22 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">類題をまとめて解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody5" hidden>
-        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
-        <div class="list-picks" id="themeList"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead6" aria-expanded="false" aria-controls="modeBody6"><span class="sec-num">6</span><span class="mode-title">間違えた問題だけを解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead6" aria-expanded="false" aria-controls="modeBody6"><span class="sec-num">7</span><span class="mode-title">間違えた問題だけを解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody6" hidden>
         <p class="desc mode-desc">どのモードで解いても、最新の回答が不正解だった問題だけがここに集まります（この端末に保存され、アプリを閉じても残ります）。科目を選ぶと、その科目の間違えた問題をランダムな順番で出題します。解き直して正解すると、その問題はここから外れます。</p>
         <div id="wrongWrap"></div>
       </div>
     </div>
 
-    <!-- F3（2026-11-28 追加）：模試モード -->
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead7" aria-expanded="false" aria-controls="modeBody7"><span class="sec-num">7</span><span class="mode-title">模試（本番形式）</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody7" hidden>
-        <div class="grid years" id="examYearGrid"></div>
-      </div>
+    <div class="sec">
+      <div class="sec-head"><div class="sec-num">8</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
+      <div id="reviewWrap"></div>
+      <div id="memoWrap"></div>
     </div>
 
     <!-- F3（2026-11-28 追加）：キーワード検索 -->
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead8" aria-expanded="false" aria-controls="modeBody8"><span class="sec-num">8</span><span class="mode-title">キーワード検索</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead8" aria-expanded="false" aria-controls="modeBody8"><span class="sec-num">9</span><span class="mode-title">キーワード検索</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody8" hidden>
         <div class="f3-search-row">
           <input type="text" id="searchInput" placeholder="キーワード" autocomplete="off" />
@@ -584,12 +590,6 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
         </div>
         <div id="searchResults"></div>
       </div>
-    </div>
-
-    <div class="sec">
-      <div class="sec-head"><div class="sec-num">9</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
-      <div id="reviewWrap"></div>
-      <div id="memoWrap"></div>
     </div>
 
   </section>
@@ -2897,7 +2897,7 @@ function renderStats(){
     var wrows = weakList.map(function(w, i){
       return '<div class="weak-row"><span class="weak-rank">'+(i+1)+'</span><span class="weak-name">'+escapeHtml(w.subject)+'・'+escapeHtml(w.theme)+'</span><span class="weak-val">正答率 '+Math.round(w.rate*100)+'%（'+w.total+'問中'+w.correct+'問正解）</span></div>';
     }).join("");
-    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手な単元（正答率が低い順・上位5つ）</div><div class="weak-list">'+wrows+'</div><p>これまでの累計で、5問以上解いた単元の中から判定しています。ホームの「類題をまとめて解く」からその単元を解き直すと効率よく底上げできます。</p></div>';
+    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手な単元（正答率が低い順・上位5つ）</div><div class="weak-list">'+wrows+'</div><p>これまでの累計で、5問以上解いた単元の中から判定しています。ホームの「分野別に解く」からその単元を解き直すと効率よく底上げできます。</p></div>';
   } else {
     wc.innerHTML = '<div class="weak-callout"><div class="k">苦手分野</div><div class="v">まだ判定できません</div><p>同じ単元を5問以上解くと、苦手な単元がここに表示されます。</p></div>';
   }
