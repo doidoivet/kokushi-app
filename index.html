@@ -403,6 +403,11 @@
   .mode-body{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line)}
   .mode-body[hidden]{display:none}
   .mode-body .mode-desc{margin:0 0 4px;color:var(--ink-2);font-size:13.5px}
+  /* ==== F4（2026-11-29 追加）：選択肢の除外（消去法） ==== */
+  .choice .elim{margin-left:auto;flex:none;align-self:center;width:27px;height:27px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:#9aa3a0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;line-height:1;padding:0;cursor:pointer}
+  .choice.eliminated{opacity:.48}
+  .choice.eliminated .ctext{text-decoration:line-through}
+  .choice.eliminated .elim{background:#7d8a86;color:#fff;border-color:#7d8a86}
   /* ==== F3（2026-11-28 追加）：レーダーチャート／キーワード検索／模試モード ==== */
   .f3-radar{max-width:430px;margin:0 auto}
   .f3-radar svg{width:100%;height:auto;display:block}
@@ -806,6 +811,18 @@ function completeBlocks(pool, universe){
   });
   return universe.filter(function(q){ return inPool[q.id]; });
 }
+/* フィルターでブロックの一部が落ちた場合に、残った相方も一緒に除外する
+   （「今日の100問」用：相方を勝手に引き込まず、ペアごと外すことで分断を防ぐ） */
+function dropBrokenBlocks(pool, universe){
+  var inUniverse = {}, inPool = {};
+  universe.forEach(function(q){ inUniverse[q.id] = 1; });
+  pool.forEach(function(q){ inPool[q.id] = 1; });
+  return pool.filter(function(q){
+    var bi = BLOCK_OF[q.id];
+    if(bi == null) return true;
+    return LINK_BLOCKS[bi].every(function(m){ return !inUniverse[m.id] || inPool[m.id]; });
+  });
+}
 /* 出題順の決定：番号順モード（noShuffle）は従来どおりプールの順序のまま。
    ランダム系はブロック単位でシャッフルし、ブロック内は問番号の昇順で連番にする。
    sample 指定時はブロック単位で抽選し、指定問数に達するまでブロックごと取り込む
@@ -829,6 +846,127 @@ function linkedTagHtml(q){
   var members = LINK_BLOCKS[bi].filter(function(m){ return session.queue.indexOf(m.id) >= 0; });
   if(members.length < 2) return "";
   return '<span class="tag linked">連問 ' + members.map(function(m){ return "問" + m.qnum; }).join("・") + '（セット）</span>';
+}
+
+
+/* ================= F4（2026-11-29）：連問のまとめ解説・復元時の整合性チェック ================= */
+function curStreakShown(){
+  if(session && !session.blockReview && session.streakAtBlockStart != null && session.deferred){
+    var q = null;
+    try{ q = currentQ(); }catch(e){}
+    if(q){
+      var members = blockMembersInQueue(q);
+      if(members){
+        var pos = members.map(function(m){ return m.id; }).indexOf(q.id);
+        if(pos > 0) return session.streakAtBlockStart;
+      }
+    }
+  }
+  return streak;
+}
+function deferEnabled(){
+  if(!session) return false;
+  var k = session.meta && session.meta.kind;
+  return !(k === "srs" || k === "review" || k === "wrong");
+}
+function blockMembersInQueue(q){
+  if(!session) return null;
+  var bi = BLOCK_OF[q.id];
+  if(bi == null) return null;
+  var members = LINK_BLOCKS[bi].filter(function(m){ return session.queue.indexOf(m.id) >= 0; });
+  return members.length >= 2 ? members : null;
+}
+function deferredFor(id){
+  if(session.deferred && session.deferred[id]){
+    var e = session.deferred[id];
+    return { picked: Array.isArray(e.picked) ? e.picked.slice() : [e.picked], correct: !!e.correct };
+  }
+  for(var i = 0; i < answerLog.length; i++){
+    if(answerLog[i].qId === id){
+      var h = answerLog[i];
+      return { picked: Array.isArray(h.picked) ? h.picked.slice() : [h.picked], correct: !!h.correct };
+    }
+  }
+  return null;
+}
+function enterBlockReview(members){
+  session.blockReview = { ids: members.map(function(m){ return m.id; }), pos: 0 };
+  showBlockReviewItem();
+}
+function showBlockReviewItem(){
+  var br = session.blockReview;
+  if(!br || !br.ids.length) return;
+  var id = br.ids[br.pos];
+  var entry = deferredFor(id);
+  var qi = session.queue.indexOf(id);
+  if(qi < 0 || !entry){ advanceBlockReview(); return; }
+  session.idx = qi;
+  renderQuestion();
+  session.lastAnswer = { picked: entry.picked, correct: entry.correct };
+  session.locked = true;
+  var q = currentQ();
+  if(q) restoreAnsweredUI(q);
+  var nb = document.getElementById("btnNext");
+  if(nb){
+    if(br.pos < br.ids.length - 1) nb.textContent = "次の解説を見る";
+    else if(qi < session.queue.length - 1) nb.textContent = "次の問題へ";
+    else nb.textContent = "結果を見る";
+  }
+  window.scrollTo(0, 0);
+}
+function advanceBlockReview(){
+  var br = session.blockReview;
+  if(!br) return;
+  br.pos++;
+  if(br.pos < br.ids.length){ showBlockReviewItem(); return; }
+  var lastId = br.ids[br.ids.length - 1];
+  session.blockReview = null;
+  session.streakAtBlockStart = null;
+  var nextIdx = session.queue.indexOf(lastId) + 1;
+  session.locked = false;
+  session.lastAnswer = null;
+  if(nextIdx >= session.queue.length){ renderFinish(); }
+  else { session.idx = nextIdx; renderQuestion(); }
+}
+/* 復元時に、未回答部分（fromIdx 以降）だけ連問ブロックの並びを整える（回答済みの履歴には触れない） */
+function repairQueueTail(queue, fromIdx){
+  var head = queue.slice(0, fromIdx);
+  var tail = queue.slice(fromIdx);
+  var inTail = {};
+  tail.forEach(function(id){ inTail[id] = 1; });
+  var used = {}, out = [];
+  tail.forEach(function(id){
+    if(used[id]) return;
+    var bi = BLOCK_OF[id];
+    if(bi != null){
+      var members = LINK_BLOCKS[bi].filter(function(m){ return inTail[m.id]; });
+      if(members.length >= 2){
+        members.forEach(function(m){ used[m.id] = 1; out.push(m.id); });
+        return;
+      }
+    }
+    used[id] = 1;
+    out.push(id);
+  });
+  return head.concat(out);
+}
+/* 「今日の100問」の保存キューが連問として完全（全員そろって連番・昇順）かどうか */
+function dailyQueueIntact(ids){
+  var pos = {};
+  ids.forEach(function(id, i){ if(pos[id] == null) pos[id] = i; });
+  for(var bi = 0; bi < LINK_BLOCKS.length; bi++){
+    var members = LINK_BLOCKS[bi];
+    var idxs = [];
+    members.forEach(function(m){ if(pos[m.id] != null) idxs.push(pos[m.id]); });
+    if(!idxs.length) continue;
+    if(idxs.length !== members.length) return false;
+    idxs.sort(function(a, b){ return a - b; });
+    for(var i = 0; i < idxs.length; i++){
+      if(ids[idxs[i]] !== members[i].id) return false;
+      if(i > 0 && idxs[i] !== idxs[i - 1] + 1) return false;
+    }
+  }
+  return true;
 }
 
 /* ================= 正解ヘルパー（複数正解の問題は answer が配列になる） ================= */
@@ -1188,19 +1326,21 @@ function playAnimalSound(ctxRef, kind){
 }
 
 function streakPillHtml(){
-  return '<span class="streak-pill'+(streak >= 5 ? " hot" : "")+'" id="streakPill">'+(streak >= 2 ? "🔥" : "🎯")+" "+streak+'問連続正解中</span>';
+  var s = curStreakShown();
+  return '<span class="streak-pill'+(s >= 5 ? " hot" : "")+'" id="streakPill">'+(s >= 2 ? "🔥" : "🎯")+" "+s+'問連続正解中</span>';
 }
 function soundBtnHtml(){
   return '<button type="button" class="sound-btn" id="btnSound" aria-pressed="'+(soundEnabled ? "true" : "false")+'" aria-label="'+(soundEnabled ? "動物の声をオフにする" : "動物の声をオンにする")+'">'+(soundEnabled ? "🔊 声あり" : "🔇 声なし")+'</button>';
 }
 function updateStreakPill(){
+  var s = curStreakShown();
   var el = document.getElementById("streakPill");
   if(el){
-    el.className = "streak-pill" + (streak >= 5 ? " hot" : "");
-    el.textContent = (streak >= 2 ? "🔥" : "🎯") + " " + streak + "問連続正解中";
+    el.className = "streak-pill" + (s >= 5 ? " hot" : "");
+    el.textContent = (s >= 2 ? "🔥" : "🎯") + " " + s + "問連続正解中";
   }
   var bar = document.getElementById("streakBar");
-  if(bar) bar.setAttribute("aria-label", streak > 0 ? ("現在 " + streak + "問連続正解中") : "連続正解カウンター");
+  if(bar) bar.setAttribute("aria-label", s > 0 ? ("現在 " + s + "問連続正解中") : "連続正解カウンター");
 }
 function bindSoundBtn(){
   var b = document.getElementById("btnSound");
@@ -2486,8 +2626,15 @@ function startQuiz(list, label, meta){
   var suffix = "";
   if(f !== "all" && pool.length > 1 && !(meta && meta.kind === "srs")){
     pool = applySeenFilter(pool);
-    /* 連問ブロックがフィルターで割れないよう、相方がこの範囲にあれば一緒に含める */
-    if(pool.length) pool = completeBlocks(pool, list);
+    if(pool.length){
+      if(meta && meta.kind === "daily"){
+        /* 今日の100問では、フィルターで片方が落ちた連問はペアごと除外する（相方を勝手に引き込まない） */
+        pool = dropBrokenBlocks(pool, list);
+      } else {
+        /* 連問ブロックがフィルターで割れないよう、相方がこの範囲にあれば一緒に含める */
+        pool = completeBlocks(pool, list);
+      }
+    }
     suffix = f === "seen" ? "（解いたことのある問題だけ）" : "（解いたことのない問題だけ）";
     if(!pool.length){
       showToast("「" + (f === "seen" ? "解いたことのある問題だけ" : "解いたことのない問題だけ") + "」に当てはまる問題が、この範囲にはありません。ホームの絞り込みを「すべて」に変えるか、別の範囲を選んでください。");
@@ -2496,7 +2643,7 @@ function startQuiz(list, label, meta){
   }
   /* 連問はブロック単位で並べる（ランダム系でもブロック内は問番号順に連番で出る） */
   var ordered = orderWithBlocks(pool, meta);
-  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[] };
+  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[], elims:{}, deferred:{}, blockReview:null, streakAtBlockStart:null };
   streak = 0; maxStreak = 0; soundEnabled = true;
   var tab = document.getElementById("tab-quiz");
   tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
@@ -2525,7 +2672,7 @@ function renderQuestion(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c,i){
-    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span>'+escapeHtml(c)+'</span></button>';
+    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する">×</span></button>';
   });
   html += '</div>'
     + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
@@ -2573,6 +2720,44 @@ function renderQuestion(){
       btn.addEventListener("click", function(){ answer(parseInt(btn.getAttribute("data-i"),10)); });
     });
   }
+
+  /* F4：選択肢の除外（消去法）。除外トグルは回答確定とは別操作（伝播を止める） */
+  (function(){
+    var elimSet = (session.elims && session.elims[q.id]) || [];
+    document.querySelectorAll(".choice").forEach(function(btn, i){
+      if(elimSet.indexOf(i) >= 0) btn.classList.add("eliminated");
+    });
+    document.querySelectorAll(".elim").forEach(function(el){
+      el.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        if(session.locked) return;
+        var i = parseInt(el.getAttribute("data-elim"), 10);
+        if(!session.elims) session.elims = {};
+        var arr = (session.elims[q.id] || []).slice();
+        var pos = arr.indexOf(i);
+        var btn = el.closest(".choice");
+        if(pos >= 0){
+          arr.splice(pos, 1);
+          if(btn) btn.classList.remove("eliminated");
+        } else {
+          arr.push(i);
+          if(btn) btn.classList.add("eliminated");
+          var pp = session.picked.indexOf(i);
+          if(pp >= 0 && isMulti(q)){
+            session.picked.splice(pp, 1);
+            if(btn){ btn.classList.remove("selected"); btn.setAttribute("aria-pressed", "false"); }
+            var needE = answerIdxs(q).length;
+            var hintE = document.getElementById("multiHint");
+            if(hintE) hintE.textContent = session.picked.length + " / " + needE + " 選択中";
+            var cbE = document.getElementById("btnConfirm");
+            if(cbE) cbE.disabled = session.picked.length !== needE;
+          }
+        }
+        if(arr.length) session.elims[q.id] = arr; else delete session.elims[q.id];
+        saveProgress();
+      });
+    });
+  })();
   document.getElementById("btnQuit").addEventListener("click", function(){
     var isSrs = !!(session && session.meta && session.meta.kind === "srs");
     flushInterrupted();
@@ -2608,20 +2793,46 @@ function answer(picked){
   var srsInfo = srsOnAnswer(q.id, correct);
   session.answers.push({ subject:q.subject, correct:correct });
   session.lastAnswer = { picked:pickedArr, correct:correct };
+  var streakBefore = streak;
   if(correct){
     streak++;
     if(streak > maxStreak) maxStreak = streak;
-    var milestone = milestoneForStreak(streak);
-    if(milestone && soundEnabled) playAnimalSound(audioCtxRef, milestone.kind);
   } else {
     streak = 0;
   }
+  /* F4：連問ブロックは全問に答えるまで解説を出さない（1問目の解説で次の答えが割れるのを防ぐ）。
+     記録・成績・牛・SRS は従来どおり回答時点で共通処理済み。連続正解の音も、答えが割れるのでブロック内では鳴らさない */
+  var blkMembers = deferEnabled() ? blockMembersInQueue(q) : null;
+  var blkPos = -1, blkHasDeferred = false;
+  if(blkMembers){
+    blkPos = blkMembers.map(function(m){ return m.id; }).indexOf(q.id);
+    blkHasDeferred = blkMembers.some(function(m){ return m.id !== q.id && session.deferred && session.deferred[m.id]; });
+    if(!session.deferred) session.deferred = {};
+    if(blkPos === 0) session.streakAtBlockStart = streakBefore;
+    session.deferred[q.id] = { picked:pickedArr, correct:correct, partial:partial };
+  }
+  if(correct && !blkMembers){
+    var milestone = milestoneForStreak(streak);
+    if(milestone && soundEnabled) playAnimalSound(audioCtxRef, milestone.kind);
+  }
   updateStreakPill();
+  if(blkMembers && blkPos >= 0 && blkPos < blkMembers.length - 1){
+    saveProgress();
+    session.idx++;
+    renderQuestion();
+    return;
+  }
+  if(blkMembers && blkPos === blkMembers.length - 1 && blkHasDeferred){
+    saveProgress();
+    enterBlockReview(blkMembers);
+    return;
+  }
   var confirmBtn = document.getElementById("btnConfirm");
   if(confirmBtn) confirmBtn.disabled = true;
   document.querySelectorAll(".choice").forEach(function(btn, i){
     btn.disabled = true;
     btn.classList.remove("selected");
+    if(session.elims && (session.elims[q.id] || []).indexOf(i) >= 0) btn.classList.add("eliminated");
     var isAns = answerIdxs(q).indexOf(i) >= 0;
     var wasPicked = pickedArr.indexOf(i) >= 0;
     if(isAns && wasPicked) btn.classList.add("correct");
@@ -2700,6 +2911,7 @@ function saveProgress(){
     answers:session.answers, reported:!!session.reported,
     filterSuffix:session.filterSuffix || "",
     locked:!!session.locked, lastAnswer:session.lastAnswer || null, picked:session.picked || [],
+    elims:session.elims || {}, deferred:session.deferred || null, blockReview:session.blockReview || null, streakAtBlockStart:(session.streakAtBlockStart != null ? session.streakAtBlockStart : null),
     streak:streak, maxStreak:maxStreak, soundEnabled:soundEnabled,
     answerLog: answerLog.map(function(h){
       return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:(h.at instanceof Date ? h.at.toISOString() : h.at) };
@@ -2712,8 +2924,8 @@ function loadProgress(){
   try{
     var d = JSON.parse(lsGet("kt_progress") || "null");
     if(d && Array.isArray(d.queue) && d.queue.length && typeof d.idx === "number" && d.idx >= 0 && d.idx < d.queue.length){
-      if(d.meta && d.meta.kind === "daily" && d.meta.date !== dailyDateStr()){
-        /* 日付が変わった「今日の100問」の続きは破棄する（未送信の回答があれば送信してから破棄） */
+      if(d.meta && d.meta.kind === "daily" && (d.meta.date !== dailyDateStr() || !dailyQueueIntact(d.queue))){
+        /* 日付が変わった／連問が崩れている「今日の100問」の続きは破棄する（未送信の回答があれば送信してから破棄） */
         try{
           if(!d.reported && d.answers && d.answers.length){
             var keepSession = session;
@@ -2777,13 +2989,20 @@ function restoreSession(d){
   var savedLocked = !!d.locked;
   var savedLast = d.lastAnswer || null;
   var savedPicked = d.picked || [];
-  session = { queue:d.queue.slice(), idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[] };
+  var restoredQueue = d.queue.slice();
+  var repairedQueue = repairQueueTail(restoredQueue, d.idx);
+  if(repairedQueue[d.idx] === restoredQueue[d.idx]) restoredQueue = repairedQueue;
+  session = { queue:restoredQueue, idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[], elims:d.elims || {}, deferred:d.deferred || {}, blockReview:d.blockReview || null, streakAtBlockStart:(d.streakAtBlockStart != null ? d.streakAtBlockStart : null) };
   answerLog = (d.answerLog || []).map(function(h){
     return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:new Date(h.at) };
   });
   var tab = document.getElementById("tab-quiz");
   tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
   showView("quiz");
+  if(session.blockReview && session.blockReview.ids && session.blockReview.ids.length){
+    showBlockReviewItem();
+    return;
+  }
   renderQuestion();
   if(savedLocked && savedLast){
     session.locked = true;
@@ -2823,6 +3042,7 @@ function restoreAnsweredUI(q){
   document.querySelectorAll(".choice").forEach(function(btn, i){
     btn.disabled = true;
     btn.classList.remove("selected");
+    if(session.elims && (session.elims[q.id] || []).indexOf(i) >= 0) btn.classList.add("eliminated");
     var isAns = answerIdxs(q).indexOf(i) >= 0;
     var wasPicked = pickedArr.indexOf(i) >= 0;
     if(isAns && wasPicked) btn.classList.add("correct");
@@ -2854,6 +3074,7 @@ function restoreAnsweredUI(q){
   var lastQ = session.idx >= session.queue.length - 1;
   document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">' + (lastQ ? "結果を見る" : "次の問題へ") + '</button>';
   document.getElementById("btnNext").addEventListener("click", function(){
+    if(session.blockReview){ advanceBlockReview(); return; }
     if(lastQ){ renderFinish(); } else { session.idx++; session.locked = false; session.lastAnswer = null; renderQuestion(); }
   });
   saveProgress();
@@ -3286,6 +3507,7 @@ function f3StartExam(year){
   f3Exam = {
     year: year, list: list, idx: 0,
     picks: list.map(function(){ return []; }),
+    elims: list.map(function(){ return []; }),
     marks: list.map(function(){ return false; }),
     deadline: Date.now() + mins*60000, startedAt: Date.now(),
     timer: null, finishArmed: false, quitArmed: false
@@ -3344,7 +3566,7 @@ function f3RenderExamQ(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c, i){
-    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span>'+escapeHtml(c)+'</span></button>';
+    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span><span class="elim" data-elim="'+i+'" role="button" aria-label="この選択肢を除外する">×</span></button>';
   });
   html += '</div>'
     + '<div class="quiz-nav">'
@@ -3372,6 +3594,22 @@ function f3RenderExamQ(){
         ex.picks[ex.idx] = (a2.length === 1 && a2[0] === i) ? [] : [i];
       }
       ex.finishArmed = false; ex.quitArmed = false;
+      f3RenderExamQ();
+    });
+  });
+  document.querySelectorAll("#quizBody .elim").forEach(function(el){
+    el.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var i = parseInt(el.getAttribute("data-elim"), 10);
+      var arr = ex.elims[ex.idx];
+      var pos = arr.indexOf(i);
+      if(pos >= 0) arr.splice(pos, 1);
+      else {
+        arr.push(i);
+        var pk = ex.picks[ex.idx];
+        var pp = pk.indexOf(i);
+        if(pp >= 0) pk.splice(pp, 1);
+      }
       f3RenderExamQ();
     });
   });
