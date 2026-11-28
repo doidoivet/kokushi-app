@@ -17,7 +17,7 @@
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
 var CORE_CACHE = "kt-core-v12";
-var DATA_CACHE = "kt-data-v4";
+var DATA_CACHE = "kt-data-v5";
 var LEGACY_CACHE = "kt-web-v1";
 var CORE_FILES = [
 "./",
