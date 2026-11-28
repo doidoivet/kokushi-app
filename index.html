@@ -403,6 +403,27 @@
   .mode-body{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line)}
   .mode-body[hidden]{display:none}
   .mode-body .mode-desc{margin:0 0 4px;color:var(--ink-2);font-size:13.5px}
+  /* ==== F3（2026-11-28 追加）：レーダーチャート／キーワード検索／模試モード ==== */
+  .f3-radar{max-width:430px;margin:0 auto}
+  .f3-radar svg{width:100%;height:auto;display:block}
+  .f3-note{font-size:12.5px;color:var(--ink-2);margin:8px 0 0;font-weight:400}
+  .f3-count{font-size:13.5px;font-weight:700;color:var(--ink-2);margin:12px 0 0}
+  .f3-search-row{display:flex;gap:8px}
+  .f3-search-row input{flex:1;min-width:0;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;background:var(--card-2);color:var(--ink)}
+  .f3-marked{background:var(--accent) !important;color:#fff !important;border-color:var(--accent) !important}
+  .f3-grid-wrap{margin-top:16px;border-top:1px dashed var(--line);padding-top:6px}
+  .f3-grid-sec{font-size:12.5px;font-weight:800;color:var(--ink-2);margin:10px 0 6px}
+  .f3-grid{display:flex;flex-wrap:wrap;gap:5px}
+  .f3-num{width:34px;height:34px;border-radius:9px;border:1.5px solid var(--line);background:var(--card-2);font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer;padding:0}
+  .f3-num.answered{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
+  .f3-num.marked{box-shadow:inset 0 0 0 2px #D08A2D}
+  .f3-num.current{outline:3px solid #8FC4B8;outline-offset:1px}
+  .f3-exam-foot{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .f3-pass{background:var(--accent-soft2);border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;margin-top:14px;text-align:left}
+  .f3-pass p{margin:2px 0;font-size:14.5px;font-weight:700}
+  .f3-pass p.f3-note{font-weight:400}
+  .f3-ngtag{background:#F7E3E0;color:#A33B2E;border-color:#EBC5BF}
+  /* ==== F3 ここまで ==== */
   .study-celebration{position:fixed;inset:0;z-index:55;background:rgba(46,44,38,.45);display:none;align-items:center;justify-content:center;padding:24px}
   .study-celebration.show{display:flex}
   .sc-card{background:var(--card);border:2px solid var(--ok-line);border-radius:16px;padding:26px 22px;text-align:center;max-width:420px;width:100%;box-shadow:var(--shadow)}
@@ -545,8 +566,28 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       </div>
     </div>
 
+    <!-- F3（2026-11-28 追加）：模試モード -->
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead7" aria-expanded="false" aria-controls="modeBody7"><span class="sec-num">7</span><span class="mode-title">模試（本番形式）</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody7" hidden>
+        <div class="grid years" id="examYearGrid"></div>
+      </div>
+    </div>
+
+    <!-- F3（2026-11-28 追加）：キーワード検索 -->
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead8" aria-expanded="false" aria-controls="modeBody8"><span class="sec-num">8</span><span class="mode-title">キーワード検索</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody8" hidden>
+        <div class="f3-search-row">
+          <input type="text" id="searchInput" placeholder="キーワード" autocomplete="off" />
+          <button type="button" class="btn" id="btnSearch">検索</button>
+        </div>
+        <div id="searchResults"></div>
+      </div>
+    </div>
+
     <div class="sec">
-      <div class="sec-head"><div class="sec-num">7</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
+      <div class="sec-head"><div class="sec-num">9</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
       <div id="reviewWrap"></div>
       <div id="memoWrap"></div>
     </div>
@@ -568,6 +609,11 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <!-- ============ STATS ============ -->
   <section class="view" id="view-stats">
     <div id="weakCallout"></div>
+    <!-- F3（2026-11-28 追加）：弱点レーダーチャート -->
+    <div class="sec" id="radarSec">
+      <h2 style="margin:0 0 4px;font-size:18px">分野別の正答率レーダーチャート</h2>
+      <div id="radarWrap"></div>
+    </div>
     <div class="sec">
       <h2 style="margin:0 0 4px;font-size:18px">科目別の正答率</h2>
       <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを教科別モードで解き直すのがおすすめです。</p>
@@ -3021,6 +3067,10 @@ function flushQueue(){
   }).catch(function(){ /* 送信できない場合はキューに残し、次回接続時に再送する */ });
 }
 function reportModeForSession(completed){
+  /* F3（2026-11-28 追加）：模試モードの送信モード名 */
+  if(session && session.meta && session.meta.kind==="exam" && session.meta.year){
+    return "模試（" + session.meta.year + "）";
+  }
   if(session && session.meta && session.meta.kind==="year" && session.meta.year){
     return completed ? ("年度別（" + session.meta.year + "）通し") : ("年度別（" + session.meta.year + "）");
   }
@@ -3089,6 +3139,397 @@ function checkEnabled(){
     })
     .catch(function(){ /* チェックできない（オフライン等）場合はそのまま使える */ });
 }
+
+
+/* ================================================================
+   F3（2026-11-28 追加）：弱点レーダーチャート／キーワード検索／模試モード
+   戻し方：このブロックと、HTML・CSS の「F3」コメント付き部分を取り除き、
+   reportModeForSession 先頭の模試分岐を消せば、3機能を丸ごと元に戻せる。
+   既存コードへの変更は上記の分岐追加と、renderStats / showView の
+   ラップ（このブロック内）だけ。
+   ================================================================ */
+var f3Exam = null;
+
+/* ---------- 機能1：弱点レーダーチャート（累計の分野別成績から描画） ---------- */
+function f3SubjectCum(){
+  var map = {};
+  SUBJECTS.forEach(function(s){ map[s] = { total:0, correct:0 }; });
+  Object.keys(cumStats.units || {}).forEach(function(key){
+    var s = key.split("||")[0];
+    if(!map[s]) map[s] = { total:0, correct:0 };
+    map[s].total += cumStats.units[key].total;
+    map[s].correct += cumStats.units[key].correct;
+  });
+  return map;
+}
+function f3RenderRadar(){
+  var wrap = document.getElementById("radarWrap");
+  if(!wrap) return;
+  var map = f3SubjectCum();
+  var subs = SUBJECTS.slice();
+  var any = subs.some(function(s){ return map[s] && map[s].total > 0; });
+  if(!any){
+    wrap.innerHTML = '<div class="empty">まだデータがありません。問題を解くと、分野ごとの正答率がここに表示されます。</div>';
+    return;
+  }
+  var cx = 190, cy = 168, R = 108, n = subs.length;
+  function pt(i, r){
+    var a = -Math.PI/2 + (Math.PI*2*i)/n;
+    return [cx + r*Math.cos(a), cy + r*Math.sin(a)];
+  }
+  var svg = "";
+  [0.25, 0.5, 0.75, 1].forEach(function(f){
+    var pts = subs.map(function(s, i){ var p = pt(i, R*f); return p[0].toFixed(1)+","+p[1].toFixed(1); }).join(" ");
+    svg += '<polygon points="'+pts+'" fill="none" stroke="#E3DCC8" stroke-width="1"/>';
+  });
+  subs.forEach(function(s, i){
+    var p = pt(i, R);
+    svg += '<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke="#EDE6D2" stroke-width="1"/>';
+  });
+  var poly = [], dots = "", labels = "", few = [];
+  subs.forEach(function(s, i){
+    var d = map[s] || { total:0, correct:0 };
+    var rate = d.total ? d.correct/d.total : 0;
+    var p = pt(i, R*rate);
+    poly.push(p[0].toFixed(1)+","+p[1].toFixed(1));
+    var enough = d.total >= 5;
+    if(!enough) few.push(s + "（" + d.total + "問）");
+    dots += '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(enough ? 3 : 3.4)+'" fill="'+(enough ? "#1F7A6B" : "#FFFFFF")+'" stroke="#1F7A6B" stroke-width="1.4"/>';
+    var lp = pt(i, R+24);
+    var anchor = "middle";
+    if(lp[0] > cx+24) anchor = "start"; else if(lp[0] < cx-24) anchor = "end";
+    var rateTxt = d.total ? Math.round(rate*100)+"%" : "—";
+    labels += '<text x="'+lp[0].toFixed(1)+'" y="'+lp[1].toFixed(1)+'" text-anchor="'+anchor+'" font-size="10.5" font-weight="700" fill="'+(enough ? "#3D3A31" : "#A39B83")+'">'+escapeHtml(s)+'</text>'
+      + '<text x="'+lp[0].toFixed(1)+'" y="'+(lp[1]+12).toFixed(1)+'" text-anchor="'+anchor+'" font-size="9.5" fill="#8A8474">'+rateTxt+'</text>';
+  });
+  svg += '<polygon points="'+poly.join(" ")+'" fill="rgba(31,122,107,.22)" stroke="#1F7A6B" stroke-width="2"/>' + dots + labels;
+  wrap.innerHTML = '<div class="f3-radar"><svg viewBox="0 0 380 336" role="img" aria-label="分野別の正答率レーダーチャート">'+svg+'</svg></div>'
+    + (few.length ? '<p class="f3-note">○は5問未満の参考値：'+escapeHtml(few.join("、"))+'</p>' : '');
+}
+var __f3OrigRenderStats = renderStats;
+renderStats = function(){ __f3OrigRenderStats(); f3RenderRadar(); };
+
+/* ---------- 機能2：キーワード検索（問題文・解説・選択肢・科目・小テーマ） ---------- */
+function f3Norm(s){ return String(s == null ? "" : s).toLowerCase().replace(/[\s　]+/g, ""); }
+function f3DoSearch(){
+  var input = document.getElementById("searchInput");
+  var box = document.getElementById("searchResults");
+  if(!input || !box) return;
+  var raw = input.value.replace(/^\s+|\s+$/g, "");
+  if(!raw){ box.innerHTML = ""; return; }
+  var terms = raw.split(/[\s　]+/).map(f3Norm).filter(function(t){ return t.length > 0; });
+  if(!terms.length){ box.innerHTML = ""; return; }
+  var hits = [];
+  QUESTIONS.forEach(function(q){
+    var hay = f3Norm(q.q) + "\n" + f3Norm(q.exp || "") + "\n" + f3Norm((q.choices || []).join(" ")) + "\n" + f3Norm(q.subject) + "\n" + f3Norm(q.theme || "");
+    var ok = terms.every(function(t){ return hay.indexOf(t) >= 0; });
+    if(ok) hits.push(q);
+  });
+  if(!hits.length){
+    box.innerHTML = '<div class="empty" style="margin-top:12px">見つかりませんでした。</div>';
+    return;
+  }
+  var shown = hits.slice(0, 100);
+  var html = '<p class="f3-count">'+hits.length+'件'+(hits.length > shown.length ? "（100件まで表示）" : "")+'</p><ul class="review-list">';
+  shown.forEach(function(q){
+    var stemFull = fmtText(q.q);
+    var stem = stemFull.length > 90 ? stemFull.slice(0, 90) + "…" : stemFull;
+    var inQ = terms.every(function(t){ return f3Norm(q.q).indexOf(t) >= 0; });
+    html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+      + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
+      + (inQ ? "" : '<span class="tag">解説・選択肢にヒット</span>')
+      + seenTagHtml(q) + '</div>'
+      + '<p class="rq">'+escapeHtml(stem)+'</p>'
+      + '<div class="review-actions">'
+      + '<button type="button" class="btn" data-act="retry">解き直す</button>'
+      + '<button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button>'
+      + '</div>'
+      + '<div class="review-answer"></div></li>';
+  });
+  html += '</ul>';
+  box.innerHTML = html;
+  box.querySelectorAll(".review-item").forEach(function(item){
+    var qid = item.getAttribute("data-qid");
+    var q = QUESTIONS.filter(function(x){ return x.id === qid; })[0];
+    if(!q) return;
+    bindAnswerToggle(item, q);
+    var rb = item.querySelector('[data-act="retry"]');
+    if(rb) rb.addEventListener("click", function(){ startQuiz([q], "キーワード検索", {kind:"review", noShuffle:true}); });
+  });
+}
+
+/* ---------- 機能3：模試モード ----------
+   制限時間は本試験の解答時間から算出：必須 50問50分＝1問1分、
+   学説A・B 80問120分＝1問1.5分、実地C・D 60問120分＝1問2分。
+   年度の収録問題数に比例させて合計する（全330問の年度で530分）。 */
+var F3_SEC_MIN = { "必須":1, "A":1.5, "B":1.5, "C":2, "D":2 };
+var F3_SEC_ORDER = { "必須":0, "A":1, "B":2, "C":3, "D":4 };
+function f3ExamMinutes(list){
+  var m = 0;
+  list.forEach(function(q){ m += F3_SEC_MIN[q.section] || 1.5; });
+  return Math.round(m);
+}
+function f3FmtClock(sec){
+  sec = Math.max(0, Math.ceil(sec));
+  var h = Math.floor(sec/3600), m = Math.floor((sec % 3600)/60), s = sec % 60;
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return (h > 0 ? h + ":" : "") + p(m) + ":" + p(s);
+}
+function f3StartExam(year){
+  var list = QUESTIONS.filter(function(q){ return q.year === year; }).slice().sort(function(a, b){
+    var d = (F3_SEC_ORDER[a.section] || 0) - (F3_SEC_ORDER[b.section] || 0);
+    return d !== 0 ? d : a.qnum - b.qnum;
+  });
+  if(!list.length) return;
+  if(typeof flushInterrupted === "function") flushInterrupted();
+  var mins = f3ExamMinutes(list);
+  f3Exam = {
+    year: year, list: list, idx: 0,
+    picks: list.map(function(){ return []; }),
+    marks: list.map(function(){ return false; }),
+    deadline: Date.now() + mins*60000, startedAt: Date.now(),
+    timer: null, finishArmed: false, quitArmed: false
+  };
+  var tab = document.getElementById("tab-quiz");
+  tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
+  showView("quiz");
+  f3Exam.timer = setInterval(f3ExamTick, 500);
+  f3RenderExamQ();
+}
+function f3ExamTick(){
+  if(!f3Exam) return;
+  var remain = (f3Exam.deadline - Date.now())/1000;
+  var el = document.getElementById("f3Clock");
+  if(el) el.textContent = "残り " + f3FmtClock(remain);
+  if(remain <= 0) f3FinishExam(true);
+}
+function f3StopExamTimer(){ if(f3Exam && f3Exam.timer){ clearInterval(f3Exam.timer); f3Exam.timer = null; } }
+function f3ExamGridHtml(){
+  var ex = f3Exam;
+  var html = '<div class="f3-grid-wrap">';
+  var lastSec = null;
+  ex.list.forEach(function(q, i){
+    if(q.section !== lastSec){
+      if(lastSec !== null) html += '</div>';
+      html += '<p class="f3-grid-sec">'+escapeHtml(q.section === "必須" ? "必須問題" : q.section + "問題")+'</p><div class="f3-grid">';
+      lastSec = q.section;
+    }
+    var cls = "f3-num";
+    if(ex.picks[i].length) cls += " answered";
+    if(ex.marks[i]) cls += " marked";
+    if(i === ex.idx) cls += " current";
+    html += '<button type="button" class="'+cls+'" data-go="'+i+'">'+(i+1)+'</button>';
+  });
+  if(lastSec !== null) html += '</div>';
+  html += '</div>';
+  return html;
+}
+function f3RenderExamQ(){
+  var ex = f3Exam;
+  if(!ex) return;
+  var q = ex.list[ex.idx];
+  document.getElementById("quizLabel").textContent = "模試（" + ex.year + "）";
+  document.getElementById("quizCount").innerHTML = (ex.idx+1) + " / " + ex.list.length + ' 問 ・ <span id="f3Clock">残り ' + f3FmtClock((ex.deadline - Date.now())/1000) + '</span>';
+  document.getElementById("progressBar").style.width = Math.round(ex.idx/ex.list.length*100) + "%";
+  var nums = ["1","2","3","4","5"];
+  var multi = isMulti(q);
+  var need = answerIdxs(q).length;
+  var picked = ex.picks[ex.idx];
+  var imgHtml = "";
+  if(q.images && q.images.length){
+    imgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  var html = '<div class="qmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag">'+escapeHtml(q.subject)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+'</div>'
+    + '<p class="qtext">'+escapeHtml(fmtText(q.q))+'</p>' + imgHtml
+    + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
+    + '<div class="choices" role="group" aria-label="選択肢">';
+  q.choices.forEach(function(c, i){
+    html += '<button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span>'+escapeHtml(c)+'</span></button>';
+  });
+  html += '</div>'
+    + '<div class="quiz-nav">'
+    + '<button type="button" class="btn secondary" id="f3Prev"'+(ex.idx === 0 ? " disabled" : "")+'>前の問題</button>'
+    + '<button type="button" class="btn secondary'+(ex.marks[ex.idx] ? " f3-marked" : "")+'" id="f3Mark">見直し'+(ex.marks[ex.idx] ? " ✓" : "")+'</button>'
+    + '<button type="button" class="btn secondary" id="f3Next"'+(ex.idx >= ex.list.length-1 ? " disabled" : "")+'>次の問題</button>'
+    + '</div>'
+    + f3ExamGridHtml()
+    + '<div class="f3-exam-foot">'
+    + '<button type="button" class="btn" id="f3Finish">'+(ex.finishArmed ? "もう一度押すと採点します" : "採点する")+'</button>'
+    + '<button type="button" class="btn ghost" id="f3Quit">'+(ex.quitArmed ? "もう一度押すと中断します（採点されません）" : "中断して戻る")+'</button>'
+    + '</div>';
+  document.getElementById("quizBody").innerHTML = html;
+  document.querySelectorAll("#quizBody .choice").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var i = parseInt(btn.getAttribute("data-i"), 10);
+      var cur = ex.list[ex.idx];
+      if(isMulti(cur)){
+        var arr = ex.picks[ex.idx];
+        var pos = arr.indexOf(i);
+        if(pos >= 0) arr.splice(pos, 1);
+        else { if(arr.length >= answerIdxs(cur).length) return; arr.push(i); }
+      } else {
+        var a2 = ex.picks[ex.idx];
+        ex.picks[ex.idx] = (a2.length === 1 && a2[0] === i) ? [] : [i];
+      }
+      ex.finishArmed = false; ex.quitArmed = false;
+      f3RenderExamQ();
+    });
+  });
+  var prev = document.getElementById("f3Prev");
+  if(prev) prev.addEventListener("click", function(){ if(ex.idx > 0){ ex.idx--; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
+  var next = document.getElementById("f3Next");
+  if(next) next.addEventListener("click", function(){ if(ex.idx < ex.list.length-1){ ex.idx++; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
+  var mark = document.getElementById("f3Mark");
+  if(mark) mark.addEventListener("click", function(){ ex.marks[ex.idx] = !ex.marks[ex.idx]; f3RenderExamQ(); });
+  document.querySelectorAll("#quizBody .f3-num").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      ex.idx = parseInt(btn.getAttribute("data-go"), 10);
+      ex.finishArmed = false; ex.quitArmed = false;
+      f3RenderExamQ(); window.scrollTo({top:0});
+    });
+  });
+  var fin = document.getElementById("f3Finish");
+  if(fin) fin.addEventListener("click", function(){
+    if(!ex.finishArmed){ ex.finishArmed = true; ex.quitArmed = false; f3RenderExamQ(); return; }
+    f3FinishExam(false);
+  });
+  var quit = document.getElementById("f3Quit");
+  if(quit) quit.addEventListener("click", function(){
+    if(!ex.quitArmed){ ex.quitArmed = true; ex.finishArmed = false; f3RenderExamQ(); return; }
+    f3StopExamTimer(); f3Exam = null;
+    showView("home");
+  });
+}
+function f3FinishExam(timeout){
+  var ex = f3Exam;
+  if(!ex) return;
+  f3StopExamTimer();
+  var answers = [];
+  var logEntries = [];
+  ex.list.forEach(function(q, i){
+    var picked = ex.picks[i] || [];
+    var correct = picked.length ? (isMulti(q) ? isExactMatch(picked, q) : answerIdxs(q).indexOf(picked[0]) >= 0) : false;
+    answers.push({ subject: q.subject, correct: correct });
+    logEntries.push({ qId: q.id, correct: correct, subject: q.subject, year: q.year, theme: (q.section + " 問" + q.qnum), picked: (isMulti(q) ? picked.slice() : (picked.length ? picked[0] : -1)), at: new Date() });
+    recordCumStats(q, correct);
+    recordSeen(q.id);
+    updateWrong(q.id, correct);
+    updateCow(q.id, correct);
+    srsOnAnswer(q.id, correct);
+  });
+  for(var li = logEntries.length - 1; li >= 0; li--) answerLog.unshift(logEntries[li]);
+  updateSummary();
+  /* 成績送信は通常モードと同じ仕組み（モード名「模試（第○回）」） */
+  session = { queue: ex.list.map(function(q){ return q.id; }), idx: ex.list.length - 1, label: "模試（" + ex.year + "）", meta: { kind: "exam", year: ex.year }, locked: false, answers: answers, startedAt: ex.startedAt, reported: false, finished: true, filterSuffix: "", lastAnswer: null, picked: [] };
+  checkpointSessionTime();
+  checkStudyMilestone();
+  session.reported = true;
+  enqueueReport(buildSessionReport(true));
+  var result = { year: ex.year, list: ex.list, picks: ex.picks, marks: ex.marks, answers: answers, timeout: !!timeout };
+  f3Exam = null;
+  f3RenderExamResult(result);
+}
+function f3RenderExamResult(r){
+  var total = r.list.length;
+  var correct = 0;
+  r.answers.forEach(function(a){ if(a.correct) correct++; });
+  var rate = total ? Math.round(correct/total*100) : 0;
+  var secMap = {}, subMap = {};
+  r.list.forEach(function(q, i){
+    var c = r.answers[i].correct;
+    if(!secMap[q.section]) secMap[q.section] = { t:0, c:0 };
+    secMap[q.section].t++; if(c) secMap[q.section].c++;
+    if(!subMap[q.subject]) subMap[q.subject] = { t:0, c:0 };
+    subMap[q.subject].t++; if(c) subMap[q.subject].c++;
+  });
+  var h = secMap["必須"] || { t:0, c:0 };
+  var hRate = h.t ? h.c/h.t : 0;
+  var restT = total - h.t, restC = correct - h.c;
+  var restRate = restT ? restC/restT : 0;
+  function barRows(map, order){
+    var html = "";
+    order.forEach(function(k){
+      var d = map[k];
+      if(!d) return;
+      var rt = d.t ? Math.round(d.c/d.t*100) : 0;
+      html += '<div class="bar-row"><span class="name">'+escapeHtml(k)+'</span>'
+        + '<span class="bar-track"><span class="bar-fill '+(rt < 60 ? "low" : "")+'" style="display:block;width:'+rt+'%"></span></span>'
+        + '<span class="val">'+rt+'%（'+d.c+'/'+d.t+'）</span></div>';
+    });
+    return html;
+  }
+  var html = '<div class="finish-card"><div class="big">'+correct+'<small> / '+total+' 問正解</small></div>'
+    + '<p>正答率 '+rate+'% ・ 模試（'+escapeHtml(r.year)+'）'+(r.timeout ? " ・ 時間切れで終了" : "")+'</p>'
+    + '<div class="f3-pass">'
+    + '<p>必須問題：'+Math.round(hRate*100)+'%（合格ライン目安 70%）… '+(hRate >= 0.7 ? "達成" : "未達")+'</p>'
+    + '<p>必須以外：'+Math.round(restRate*100)+'%（合格ライン目安 60%）… '+(restRate >= 0.6 ? "達成" : "未達")+'</p>'
+    + '<p class="f3-note">合格ラインは本試験の合格基準（必須70%以上・必須以外60%以上）をもとにした目安です。</p>'
+    + '</div>'
+    + '<div class="btn-row" style="justify-content:center;margin-top:14px">'
+    + '<button type="button" class="btn" id="f3ToStats">成績・苦手分野を見る</button>'
+    + '<button type="button" class="btn secondary" id="f3ToHome">問題を選び直す</button>'
+    + '</div></div>'
+    + '<h3 style="margin:18px 0 4px;font-size:16px">セクション別</h3>' + barRows(secMap, ["必須","A","B","C","D"])
+    + '<h3 style="margin:18px 0 4px;font-size:16px">分野別</h3>' + barRows(subMap, SUBJECTS)
+    + '<ul class="review-list">';
+  r.list.forEach(function(q, i){
+    var c = r.answers[i].correct;
+    var stemFull = fmtText(q.q);
+    var stem = stemFull.length > 90 ? stemFull.slice(0, 90) + "…" : stemFull;
+    html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+      + '<div class="rmeta"><span class="tag '+(c ? "seen" : "f3-ngtag")+'">'+(c ? "○ 正解" : "× 不正解")+'</span>'
+      + '<span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
+      + (r.marks[i] ? '<span class="tag">見直し</span>' : '')
+      + '</div>'
+      + '<p class="rq">'+escapeHtml(stem)+'</p>'
+      + '<div class="review-actions"><button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button></div>'
+      + '<div class="review-answer"></div></li>';
+  });
+  html += '</ul>';
+  document.getElementById("quizLabel").textContent = "模試（" + r.year + "）結果";
+  document.getElementById("quizCount").textContent = "完了";
+  document.getElementById("progressBar").style.width = "100%";
+  var body = document.getElementById("quizBody");
+  body.innerHTML = html;
+  body.querySelectorAll(".review-item").forEach(function(item){
+    var qid = item.getAttribute("data-qid");
+    var q = QUESTIONS.filter(function(x){ return x.id === qid; })[0];
+    if(q) bindAnswerToggle(item, q);
+  });
+  document.getElementById("f3ToStats").addEventListener("click", function(){ renderStats(); showView("stats"); });
+  document.getElementById("f3ToHome").addEventListener("click", function(){ showView("home"); });
+  window.scrollTo({top:0});
+}
+
+/* 模試中に別の画面へ移ったら、模試は中断する（タイマーも止める） */
+var __f3OrigShowView = showView;
+showView = function(name){
+  if(f3Exam && name !== "quiz"){ f3StopExamTimer(); f3Exam = null; }
+  __f3OrigShowView(name);
+};
+
+/* ---------- F3 初期化 ---------- */
+function f3Init(){
+  var eg = document.getElementById("examYearGrid");
+  if(eg){
+    eg.innerHTML = "";
+    YEARS.forEach(function(y){
+      var list = QUESTIONS.filter(function(q){ return q.year === y; });
+      var b = document.createElement("button");
+      b.className = "pick"; b.type = "button";
+      b.innerHTML = '<span class="t">'+escapeHtml(y)+'</span><span class="m">全'+list.length+'問・制限時間'+f3ExamMinutes(list)+'分</span>';
+      b.addEventListener("click", function(){ f3StartExam(y); });
+      eg.appendChild(b);
+    });
+  }
+  var sb = document.getElementById("btnSearch");
+  if(sb) sb.addEventListener("click", f3DoSearch);
+  var si = document.getElementById("searchInput");
+  if(si) si.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); f3DoSearch(); } });
+  f3RenderRadar();
+}
+try{ f3Init(); }catch(e){}
+/* ================= F3 ここまで ================= */
 
 /* ---- 初期化 ----
    UIの初期化を先に行い、1つ失敗しても他が巻き添えにならないよう個別にガードする。
