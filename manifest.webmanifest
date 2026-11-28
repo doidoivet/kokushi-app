@@ -1,0 +1,1 @@
+{"background_color":"#f8f8f7","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"./icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"./icon-512.png","type":"image/png"}],"lang":"ja","name":"国家試験対策アプリ","scope":"./","short_name":"国家試験対策","start_url":"./index.html","theme_color":"#f8f8f7"}
