@@ -342,6 +342,16 @@
   .lock-card{text-align:center;max-width:420px}
   .lock-title{font-size:22px;font-weight:800;margin:0 0 8px;line-height:1.5}
   .lock-sub{color:var(--ink-2);margin:0;font-size:14.5px}
+
+  /* Name gate (first launch) */
+  .name-gate{position:fixed;inset:0;z-index:55;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+  .name-gate.show{display:flex}
+  .name-gate-card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px}
+  .name-gate-title{font-size:20px;font-weight:800;margin:0 0 16px;line-height:1.5;text-align:center}
+  .name-gate-card input{width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:16px;background:var(--card-2);color:var(--ink);margin-bottom:14px}
+  .name-gate-card input:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
+  .name-gate-card .btn{width:100%}
+  .name-gate-card .btn:disabled{opacity:.5;cursor:not-allowed}
   .img-warn{background:#FBF0D9;border:1.5px solid #E3B959;color:#6B4E0B;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.7;margin:0 0 14px}
   .img-fallback{border:1.5px dashed #D8A93B;background:#FDF6E0;color:#6B4E0B;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.7}
 
@@ -554,6 +564,14 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <div class="lock-card">
     <p class="lock-title">このコピーは無効になりました</p>
     <p class="lock-sub">このアプリは現在ご利用いただけません。</p>
+  </div>
+</div>
+
+<div class="name-gate" id="nameGate">
+  <div class="name-gate-card">
+    <p class="name-gate-title">名前を入力してください</p>
+    <input type="text" id="gateNameInput" placeholder="名前" autocomplete="name" />
+    <button class="btn" id="btnGateStart" type="button" disabled>はじめる</button>
   </div>
 </div>
 
@@ -2748,6 +2766,26 @@ try{ initStudy(); }catch(e){}
     nameInput.value = lsGet("kt_name") || "";
     nameInput.addEventListener("input", function(){ lsSet("kt_name", nameInput.value); });
   }
+  (function initNameGate(){
+    var gate = document.getElementById("nameGate");
+    var gateInput = document.getElementById("gateNameInput");
+    var gateBtn = document.getElementById("btnGateStart");
+    if(!gate || !gateInput || !gateBtn) return;
+    function gateSyncBtn(){ gateBtn.disabled = !gateInput.value.replace(/^\s+|\s+$/g, ""); }
+    gateInput.addEventListener("input", gateSyncBtn);
+    gateInput.addEventListener("keydown", function(ev){ if(ev.key === "Enter" && !gateBtn.disabled) gateBtn.click(); });
+    gateBtn.addEventListener("click", function(){
+      var v = gateInput.value.replace(/^\s+|\s+$/g, "");
+      if(!v) return;
+      lsSet("kt_name", v);
+      var ni = document.getElementById("nameInput");
+      if(ni) ni.value = v;
+      gate.classList.remove("show");
+    });
+    gateSyncBtn();
+    var savedName = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
+    if(!savedName && lsGet("kt_locked") !== "1") gate.classList.add("show");
+  })();
   if(lsGet("kt_locked") === "1") showLock();
   checkEnabled();
   flushQueue();
