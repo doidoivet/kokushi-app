@@ -341,6 +341,14 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 
+
+  /* Daily hero（今日の100問：ホーム最上部） */
+  .daily-hero{border:2px solid var(--accent);background:var(--accent-soft2)}
+  .daily-hero-btn{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:18px 20px;min-height:74px;cursor:pointer;text-align:left;font:inherit}
+  .daily-hero-btn:hover{background:var(--accent-dark)}
+  .daily-hero-btn:focus-visible{outline:3px solid #8FC4B8;outline-offset:3px}
+  .daily-hero-btn .tt{font-size:22px;font-weight:800;letter-spacing:.01em}
+  .daily-hero-btn .pill{background:rgba(255,255,255,.25);color:#fff;font-size:13px;padding:5px 12px}
   /* Name box */
   .name-box{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 18px;margin-bottom:14px}
   .name-box label{font-weight:800;font-size:14.5px;flex:none}
@@ -454,6 +462,10 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
 
   <!-- ============ HOME ============ -->
   <section class="view active" id="view-home">
+    <div class="sec daily-hero">
+      <button class="daily-hero-btn" id="btnDaily100" type="button"><span class="tt">今日の100問</span><span class="pill">100問</span></button>
+    </div>
+
     <div id="srsWrap"></div>
 
     <div class="name-box">
@@ -528,12 +540,6 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       <div class="mode-body" id="modeBody6" hidden>
         <p class="desc mode-desc">どのモードで解いても、最新の回答が不正解だった問題だけがここに集まります（この端末に保存され、アプリを閉じても残ります）。科目を選ぶと、その科目の間違えた問題をランダムな順番で出題します。解き直して正解すると、その問題はここから外れます。</p>
         <div id="wrongWrap"></div>
-      </div>
-    </div>
-
-    <div class="sec daily-sec">
-      <div class="list-picks">
-        <button class="theme-row" id="btnDaily100" type="button"><span><span class="tt">今日の100問</span></span><span class="pill">100問</span></button>
       </div>
     </div>
 
