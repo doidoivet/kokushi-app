@@ -1,0 +1,2805 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<link rel="manifest" href="manifest.webmanifest" />
+<title>国家試験対策アプリ モバイル版</title>
+<style>
+  :root{
+    --bg:#F6F2EA;
+    --bg-soft:#FBF8F1;
+    --card:#FFFEF9;
+    --card-2:#FFFDF6;
+    --ink:#2E2C26;
+    --ink-2:#6B675C;
+    --ink-3:#9A9587;
+    --line:#E7DFD0;
+    --line-2:#EFE8D9;
+    --accent:#1F7A6B;
+    --accent-dark:#175E52;
+    --accent-soft:#E3F0EB;
+    --accent-soft2:#EEF5F1;
+    --amber:#B7791F;
+    --amber-soft:#FBF0D9;
+    --ok:#1F7A4D;
+    --ok-bg:#E6F3E9;
+    --ok-line:#BFE0C9;
+    --ng:#B42318;
+    --ng-bg:#FDECEA;
+    --ng-line:#F3C2BE;
+    --radius:18px;
+    --shadow:0 1px 2px rgba(90,78,50,.05), 0 10px 28px rgba(90,78,50,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 420px at 15% -80px, #FFF9E8 0%, rgba(255,249,232,0) 60%),
+      radial-gradient(800px 380px at 95% -60px, #EAF3EE 0%, rgba(234,243,238,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,system-ui,-apple-system,sans-serif;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.75rem}
+  button{font:inherit;cursor:pointer}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+  @media(min-width:720px){.wrap{padding:28px 24px 72px}}
+
+  /* Header */
+  .top{padding:6px 2px 0}
+  .top-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .badge-usb{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--ink);color:#FFFDF4;font-size:12.5px;font-weight:700;letter-spacing:.02em;
+    padding:7px 12px;border-radius:999px;
+  }
+  .badge-usb svg{flex:none}
+  .sample-note{font-size:12.5px;color:var(--ink-2);background:var(--amber-soft);border:1px solid #EED9A8;color:#7A5A12;padding:7px 12px;border-radius:999px;font-weight:600}
+    .boot-warn{background:var(--amber-soft);border:1.5px solid #E3B64F;border-radius:14px;padding:14px 16px;margin:0 0 16px}
+  .boot-warn-title{margin:0 0 4px;font-weight:800;font-size:16px;color:#7A5A12}
+  .boot-warn-body{margin:0;font-size:14px;color:#7A5A12;line-height:1.6}
+  h1{font-size:clamp(26px,5vw,36px);line-height:1.25;margin:14px 0 6px;font-weight:800;letter-spacing:.01em}
+  h1 .thin{font-weight:600;color:var(--accent-dark)}
+  .lead{margin:0;color:var(--ink-2);font-size:15px;max-width:640px}
+  .lead strong{color:var(--ink)}
+
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 6px}
+  @media(max-width:520px){.summary{grid-template-columns:1fr 1fr 1fr;gap:8px}}
+  .sum-card{background:var(--card);border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+  .sum-card .k{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-3);text-transform:none}
+  .sum-card .v{font-size:24px;font-weight:800;line-height:1.2;margin-top:2px}
+  .sum-card .v small{font-size:13px;font-weight:700;color:var(--ink-2)}
+  .sum-card .s{font-size:12px;color:var(--ink-2)}
+
+  /* Nav tabs */
+  .tabs{display:flex;gap:8px;margin:18px 0 16px;flex-wrap:wrap}
+  .tab{
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink-2);
+    padding:10px 18px;border-radius:999px;font-weight:700;font-size:14.5px;min-height:44px;
+  }
+  .tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tab:focus-visible,.choice:focus-visible,.btn:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+
+  .view{display:none}
+  .view.active{display:block}
+
+  /* Sections */
+  .sec{background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+  @media(min-width:720px){.sec{padding:24px}}
+  .sec-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:6px}
+  .sec-num{
+    flex:none;width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent-dark);
+    display:grid;place-items:center;font-weight:800;font-size:15px;margin-top:2px;
+  }
+  .sec h2{margin:0;font-size:18px;line-height:1.4}
+  .sec .desc{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}
+  .grid{display:grid;gap:10px;margin-top:14px}
+  .grid.years{grid-template-columns:repeat(3,1fr)}
+  .grid.subjects{grid-template-columns:1fr 1fr}
+  @media(min-width:720px){.grid.subjects{grid-template-columns:repeat(4,1fr)}}
+  @media(max-width:520px){.grid.years{grid-template-columns:1fr 1fr 1fr}.grid.subjects{grid-template-columns:1fr 1fr}}
+  .pick{
+    text-align:left;background:var(--card-2);border:1.5px solid var(--line);border-radius:14px;
+    padding:14px 14px 12px;min-height:64px;display:flex;flex-direction:column;gap:2px;justify-content:center;
+  }
+  .pick:hover{border-color:#C9BFA6;background:#FFFEF9}
+  .pick:disabled{opacity:.5;cursor:default}
+  .pick:disabled:hover{border-color:var(--line);background:var(--card-2)}
+  .pick .t{font-weight:800;font-size:16px}
+  .pick .m{font-size:12px;color:var(--ink-2)}
+  .pick.wide{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
+  .list-picks{display:grid;gap:10px;margin-top:14px}
+  .theme-row{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;background:var(--card-2);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:56px}
+  .theme-row:hover{border-color:#C9BFA6}
+  .theme-row .tt{font-weight:700;font-size:15px}
+  .theme-row .tm{font-size:12px;color:var(--ink-2)}
+  .pill{flex:none;font-size:12px;font-weight:700;background:var(--accent-soft);color:var(--accent-dark);padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--accent);color:#fff;border:1.5px solid var(--accent);
+    padding:11px 20px;border-radius:12px;font-weight:700;font-size:15px;min-height:48px;text-decoration:none;
+  }
+  .btn:hover{background:var(--accent-dark)}
+  .btn.secondary{background:var(--card);color:var(--ink);border-color:var(--line)}
+  .btn.secondary:hover{border-color:#C9BFA6;background:var(--card-2)}
+  .btn.ghost{background:transparent;border-color:transparent;color:var(--accent-dark)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+
+  /* Quiz */
+  .quiz-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .quiz-label{font-weight:800;font-size:15px}
+  .quiz-count{font-size:13px;color:var(--ink-2);font-weight:700}
+  .progress{height:9px;background:#EDE6D5;border-radius:999px;overflow:hidden;margin-bottom:16px}
+  .progress i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .3s ease}
+  @media(prefers-reduced-motion:reduce){.progress i{transition:none}}
+  .qmeta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .tag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--accent-soft2);color:var(--accent-dark);border:1px solid #D8E6DE}
+  .tag.year{background:#F3EDDD;color:#7A5A12;border-color:#E7D9B4}
+  .tag.theme{background:#FDF3E3;color:#8A5A12;border-color:#EDDDBE}
+  .qtext{font-size:17.5px;font-weight:700;line-height:1.75;margin:0 0 16px;white-space:pre-wrap}
+  @media(min-width:720px){.qtext{font-size:18.5px}}
+  .qimgs{display:grid;gap:10px;margin:0 0 16px}
+  .qimgs img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .explain .qimgs{margin:12px 0 0}
+  .choices{display:grid;gap:10px}
+  .choice{
+    display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
+    background:var(--card-2);border:1.5px solid var(--line);border-radius:14px;
+    padding:14px 15px;font-size:15.5px;line-height:1.6;min-height:52px;color:var(--ink);
+  }
+  .choice:hover:not(:disabled){border-color:#B9AE94;background:#FFFEF9}
+  .choice:disabled{cursor:default;opacity:1}
+  .choice .no{
+    flex:none;width:28px;height:28px;border-radius:50%;background:#F0EADA;color:var(--ink-2);
+    display:grid;place-items:center;font-weight:800;font-size:14px;margin-top:1px;
+  }
+  .choice.correct{border-color:var(--ok-line);background:var(--ok-bg)}
+  .choice.correct .no{background:var(--ok);color:#fff}
+  .choice.wrong{border-color:var(--ng-line);background:var(--ng-bg)}
+  .choice.wrong .no{background:var(--ng);color:#fff}
+  .choice.dim{opacity:.55}
+  .choice.selected{border-color:var(--accent);background:var(--accent-soft)}
+  .choice.selected .no{background:var(--accent);color:#fff}
+  .choice.picked-correct{border-color:var(--ok-line);background:var(--ok-bg)}
+  .choice.picked-correct .no{background:var(--ok);color:#fff}
+  .multi-note{margin:0 0 10px;padding:11px 13px;border:1.5px solid #E3C97E;background:#FBF3D9;border-radius:12px;font-size:14px;font-weight:700;line-height:1.6;color:#6B5510}
+  .multi-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  .multi-actions .btn:disabled{background:#D9D2BF;border-color:#D9D2BF;color:#7A7462;cursor:default}
+  .multi-hint{font-size:13px;font-weight:700;color:var(--ink-2)}
+  .explain{display:none;margin-top:16px;border-radius:14px;padding:18px;border:1.5px solid}
+  .explain.show{display:block}
+  .explain.ok{background:var(--ok-bg);border-color:var(--ok-line)}
+  .explain.ng{background:var(--ng-bg);border-color:var(--ng-line)}
+  .explain .verdict{font-size:17px;font-weight:800;margin:0 0 4px}
+  .explain.ok .verdict{color:var(--ok)}
+  .explain.ng .verdict{color:var(--ng)}
+  .explain .ans{font-size:14px;font-weight:700;margin:0 0 10px}
+  .explain .body{font-size:14.5px;line-height:1.8;margin:0;color:#3D3A31;white-space:pre-wrap}
+  .explain .body b{color:var(--ink)}
+  .quiz-nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;justify-content:space-between;align-items:center}
+  .finish-card{text-align:center;padding:12px 4px 4px}
+  .finish-card .big{font-size:44px;font-weight:800;line-height:1.1}
+  .finish-card .big small{font-size:20px;color:var(--ink-2);font-weight:700}
+  .finish-card p{color:var(--ink-2);margin:6px 0 0}
+
+  /* Streak（連続正解カウンター＋動物の声） */
+  .streak-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 14px}
+  .streak-pill{display:inline-flex;align-items:center;gap:6px;background:var(--card-2);color:var(--ink);border:1.5px solid var(--line);padding:6px 13px;border-radius:999px;font-weight:700;font-size:14px}
+  .streak-pill.hot{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+  .sound-btn{display:inline-flex;align-items:center;gap:6px;background:var(--card-2);border:1.5px solid var(--line);color:var(--ink);padding:6px 13px;border-radius:999px;font-weight:700;font-size:14px;min-height:40px}
+  .sound-btn:hover{border-color:#C9BFA6}
+  .sound-btn:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  .finish-max{display:inline-flex;align-items:center;gap:6px;background:var(--card-2);border:1.5px solid var(--line);padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px}
+
+  /* Flag（自信なしチェック） */
+  .flag-row{display:flex;margin:0 0 14px}
+  .flag-btn{
+    display:inline-flex;align-items:center;gap:8px;
+    background:var(--card-2);border:1.5px solid var(--line);color:var(--ink-2);
+    padding:9px 16px;border-radius:999px;font-weight:700;font-size:14px;min-height:44px;
+  }
+  .flag-btn svg{flex:none}
+  .flag-btn:hover{border-color:#C9BFA6}
+  .flag-btn[aria-pressed="true"]{background:var(--amber-soft);border-color:#E3C87E;color:#7A5A12}
+  .flag-btn:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+
+  /* Accordion（開閉式：自信なし／メモ一覧） */
+  .acc-wrap{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card-2);overflow:hidden}
+  .acc-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:transparent;border:none;padding:13px 14px;text-align:left;cursor:pointer;min-height:56px;color:var(--ink)}
+  .acc-head:hover{background:#FFFEF9}
+  .acc-head:focus-visible{outline:3px solid #8FC4B8;outline-offset:-3px}
+  .acc-title{font-weight:800;font-size:15.5px;line-height:1.4;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .acc-title .acc-sub{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+  .acc-toggle{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border:1px solid #D8E6DE;padding:6px 12px;border-radius:999px;white-space:nowrap}
+  .acc-chevron{font-size:11px;line-height:1}
+  .acc-body{padding:2px 14px 14px;border-top:1px dashed var(--line)}
+  .acc-body[hidden]{display:none}
+  .acc-body .review-list{margin-top:10px}
+  .acc-body .empty{margin-top:10px}
+
+  /* Review（見直し一覧） */
+  .review-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+  .review-item{background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:13px 14px}
+  .review-item .rmeta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .review-item .rq{font-size:14.5px;font-weight:600;line-height:1.6;margin:0}
+  .review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .review-actions .btn{min-height:40px;padding:7px 14px;font-size:13.5px;border-radius:10px}
+  .review-answer{display:none;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+  .review-answer.show{display:block}
+  .review-answer .rans{font-size:14px;font-weight:700;margin:0 0 8px}
+  .review-answer .rbody{font-size:14px;line-height:1.8;margin:0;color:#3D3A31;white-space:pre-wrap}
+  .review-answer .qimgs{margin:12px 0 0}
+
+  /* Marker（解説マーカー／ハイライト） */
+  .hl-bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 10px}
+  .hl-label{font-size:12.5px;font-weight:800;color:var(--ink-2)}
+  .hl-sw{width:30px;height:30px;min-height:30px;border-radius:9px;border:2px solid rgba(61,58,49,.28);cursor:pointer;padding:0;flex:none}
+  .hl-sw.y{background:#FFE066}
+  .hl-sw.p{background:#FFC2D4}
+  .hl-sw.b{background:#AEE3F5}
+  .hl-sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+  .hl-clear{min-height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink-2);font-size:12.5px;font-weight:700;cursor:pointer}
+  .hl-hint{font-size:11.5px;color:var(--ink-2);line-height:1.5}
+  .exp-text{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  mark.hl{border-radius:3px;padding:0 1px;color:inherit;cursor:pointer}
+  mark.hl.y{background:#FFE066}
+  mark.hl.p{background:#FFC2D4}
+  mark.hl.b{background:#AEE3F5}
+  .hl-float{position:fixed;left:0;right:0;top:0;z-index:1200;display:none;background:var(--card);border-bottom:1.5px solid var(--line);box-shadow:0 8px 24px rgba(61,58,49,.18);padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
+  .hl-float.show{display:flex;justify-content:center}
+  .hl-float-inner{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:880px;width:100%}
+  .hl-float-apply{display:flex;gap:10px;align-items:center}
+  .hl-float-apply .hl-sw{width:44px;height:44px;min-height:44px;border-radius:12px}
+  .hl-float-label{font-size:13px;font-weight:700;color:var(--ink-2)}
+  .hl-float-del{display:block;min-height:44px;padding:8px 16px;border:none;border-radius:10px;background:var(--ng-bg);color:var(--ng);font-size:14px;font-weight:800;cursor:pointer}
+  .hl-float-close{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink-2);font-size:14px;font-weight:700;cursor:pointer}
+  body.hl-bar-open .wrap{padding-top:120px}
+
+  /* Memo（マイメモ） */
+  .memo{margin-top:16px;background:var(--card-2);border:1.5px solid var(--line);border-radius:14px;padding:16px;text-align:left}
+  .review-answer .memo{background:var(--card)}
+  .memo-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .memo-title{font-weight:800;font-size:15px}
+  .memo-status{font-size:12px;color:var(--ink-2)}
+  .memo-text{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:96px}
+  .review-answer .memo-text{background:var(--card-2)}
+  .memo-text:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
+  .memo-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .memo-imgs:empty{margin-top:0}
+  @media(max-width:520px){.memo-imgs{grid-template-columns:1fr 1fr}}
+  .memo-thumb{position:relative}
+  .memo-thumb img{width:100%;height:100%;object-fit:cover;aspect-ratio:4/3;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .memo-del{position:absolute;top:6px;right:6px;width:28px;height:28px;min-height:28px;border-radius:50%;border:1px solid var(--line);background:rgba(255,254,249,.95);color:var(--ng);font-weight:800;font-size:15px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
+  .memo-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  .memo-add{min-height:40px;padding:7px 14px;font-size:13.5px;border-radius:10px;cursor:pointer}
+  .memo-count{font-size:12.5px;color:var(--ink-2)}
+  .memo-note{margin:8px 0 0;font-size:12px;color:var(--ink-3)}
+  .tag.memo-tag{background:var(--accent-soft);color:var(--accent-dark);border-color:#CBE0D6}
+
+  /* Stats */
+  .bar-row{display:grid;grid-template-columns:118px 1fr 74px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line-2)}
+  .bar-row:last-child{border-bottom:none}
+  @media(max-width:520px){.bar-row{grid-template-columns:92px 1fr 64px}}
+  .bar-row .name{font-size:13.5px;font-weight:700}
+  .bar-track{height:12px;background:#EFE8D6;border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--accent);border-radius:999px}
+  .bar-fill.low{background:#D08A2D}
+  .bar-fill.none{background:#D9D2BF}
+  .bar-row .val{font-size:13px;font-weight:700;text-align:right;color:var(--ink-2)}
+  .weak-callout{background:var(--amber-soft);border:1px solid #EED9A8;border-radius:14px;padding:15px 16px;margin-bottom:14px}
+  .weak-callout .k{font-size:12px;font-weight:800;letter-spacing:.05em;color:#8A5A12}
+  .weak-callout .v{font-size:17px;font-weight:800;margin-top:2px}
+  .weak-callout p{margin:4px 0 0;font-size:13.5px;color:#6B5518}
+  .weak-list{margin-top:6px}
+  .weak-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed rgba(138,90,18,.28)}
+  .weak-row:last-child{border-bottom:none}
+  .weak-rank{flex:none;width:20px;height:20px;border-radius:50%;background:#8A5A12;color:#FFF7E0;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+  .weak-name{font-size:15px;font-weight:800;color:var(--ink)}
+  .weak-val{margin-left:auto;font-size:12.5px;font-weight:700;color:#6B5518;white-space:nowrap;text-align:right}
+  @media(max-width:520px){.weak-row{flex-wrap:wrap}.weak-val{margin-left:28px;white-space:normal}}
+  .history{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  .history li{display:flex;gap:10px;align-items:flex-start;background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:11px 13px;font-size:13.5px}
+  .history .mark{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;margin-top:1px}
+  .history .mark.ok{background:var(--ok)}
+  .history .mark.ng{background:var(--ng)}
+  .history .hq{font-weight:600;line-height:1.55}
+  .history .hm{color:var(--ink-2);font-size:12px}
+  .empty{color:var(--ink-2);font-size:14px;background:var(--card-2);border:1px dashed var(--line);border-radius:12px;padding:16px;text-align:center}
+  footer{margin-top:22px;color:var(--ink-3);font-size:12.5px;line-height:1.7}
+
+  /* Seen tag / resume / filter / toast */
+  .tag.seen{background:#EAF0E4;color:#4A6741;border-color:#D3DFC6}
+  .tag.linked{background:#E8EFF7;color:#33526E;border-color:#C9D9EA}
+  .filter-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .filter-opts button{border:1.5px solid var(--line);background:var(--card-2);color:var(--ink-2);padding:9px 15px;border-radius:999px;font-weight:700;font-size:14px;min-height:44px}
+  .filter-opts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .filter-opts button:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  .resume-sec{border-color:#CBE0D6;background:var(--accent-soft2)}
+  .srs-sec{border:2px solid var(--accent);background:var(--accent-soft2)}
+  .srs-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .srs-head h2{margin:0;font-size:20px;line-height:1.35}
+  .srs-count{font-size:30px;font-weight:800;line-height:1.1;color:var(--accent-dark);white-space:nowrap}
+  .srs-count small{font-size:14px;font-weight:700;color:var(--ink-2)}
+  .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(16px);background:var(--ink);color:#FFFDF4;font-size:14px;font-weight:700;line-height:1.6;padding:13px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(46,44,38,.3);max-width:min(92vw,560px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:70}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+  /* Name box */
+  .name-box{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 18px;margin-bottom:14px}
+  .name-box label{font-weight:800;font-size:14.5px;flex:none}
+  .name-box input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;background:var(--card-2);color:var(--ink)}
+  .name-box input:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
+
+  /* Lock screen */
+  .lock-screen{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+  .lock-screen.show{display:flex}
+  .lock-card{text-align:center;max-width:420px}
+  .lock-title{font-size:22px;font-weight:800;margin:0 0 8px;line-height:1.5}
+  .lock-sub{color:var(--ink-2);margin:0;font-size:14.5px}
+  .img-warn{background:#FBF0D9;border:1.5px solid #E3B959;color:#6B4E0B;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.7;margin:0 0 14px}
+  .img-fallback{border:1.5px dashed #D8A93B;background:#FDF6E0;color:#6B4E0B;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.7}
+
+  /* Study time */
+  .study-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* Mode accordion（解き方セクションの開閉式） */
+  .mode-head{width:100%;display:flex;align-items:center;gap:12px;background:transparent;border:none;padding:0;text-align:left;cursor:pointer;min-height:44px;color:var(--ink)}
+  .mode-head:hover .mode-title{color:var(--accent-dark)}
+  .mode-head:focus-visible{outline:3px solid #8FC4B8;outline-offset:3px;border-radius:8px}
+  .mode-head .sec-num{margin-top:0}
+  .mode-title{font-size:18px;font-weight:800;line-height:1.4}
+  .mode-head .acc-toggle{margin-left:auto}
+  .mode-body{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line)}
+  .mode-body[hidden]{display:none}
+  .mode-body .mode-desc{margin:0 0 4px;color:var(--ink-2);font-size:13.5px}
+  .study-celebration{position:fixed;inset:0;z-index:55;background:rgba(46,44,38,.45);display:none;align-items:center;justify-content:center;padding:24px}
+  .study-celebration.show{display:flex}
+  .sc-card{background:var(--card);border:2px solid var(--ok-line);border-radius:16px;padding:26px 22px;text-align:center;max-width:420px;width:100%;box-shadow:var(--shadow)}
+  .sc-card .c-emoji{font-size:42px;line-height:1.2;margin:0}
+  .sc-title{font-size:22px;font-weight:800;margin:6px 0 0;color:var(--ok)}
+  .sc-msg{font-size:15.5px;font-weight:700;margin:8px 0 0;line-height:1.6}
+  .sc-sub{font-size:13.5px;color:var(--ink-2);margin:6px 0 16px}
+</style>
+<script>
+/* 起動チェック：本体スクリプトが最後まで実行されなかった環境（プレビュー表示など）では、案内バナーを出す */
+function __ktBootCheck(stage){
+  if(window.__ktUiReady || window.__ktDataLoading) return;
+  if(stage >= 2){ var b = document.getElementById("bootWarn"); if(b) b.hidden = false; return; }
+  setTimeout(function(){ __ktBootCheck(stage + 1); }, 10000);
+}
+setTimeout(function(){ __ktBootCheck(1); }, 10000);
+</script>
+</head>
+<body>
+<div id="ktLoading" style="position:fixed;inset:0;background:#f8f8f7;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px">
+  <div style="max-width:420px;width:100%;text-align:center;color:#2E2C26">
+    <p style="font-size:18px;font-weight:700;margin:0 0 10px">国家試験対策アプリ</p>
+    <p id="ktLoadMsg" style="font-size:14px;margin:0 0 12px">問題データを読み込み中…</p>
+    <div style="height:8px;background:#E7DFD0;border-radius:999px;overflow:hidden">
+      <div id="ktLoadBarFill" style="height:100%;width:0%;background:#1F7A6B;transition:width .2s"></div>
+    </div>
+  </div>
+</div>
+<style>#bootWarn{position:relative;z-index:10001}</style>
+<noscript><style>#ktLoading{display:none}</style></noscript>
+
+<div class="wrap">
+
+  <div class="boot-warn" id="bootWarn" hidden role="alert">
+    <p class="boot-warn-title">この表示ではアプリが動きません</p>
+    <p class="boot-warn-body">いまはプレビュー表示で開かれているため、ボタンを押しても反応しません。ファイルを開き直して、SafariやChromeなどのブラウザで開いてください。</p>
+  </div>
+  <noscript><style>.boot-warn{display:block !important}</style></noscript>
+
+  <header class="top">
+    <div class="top-row">
+      <span class="sample-note">収録：14年度分 全4,007問</span>
+    </div>
+    <h1>獣医師国家試験<br />対策アプリ</h1>
+    <p class="lead">5択問題を解くと、その場で正解と解説が見られます。年度別やランダムなど7つのモードで解けて、間違えた問題・自信なしの問題の解き直し、メモ、途中からの再開もできます。</p>
+
+    <div class="summary" aria-label="学習サマリー">
+      <div class="sum-card"><div class="k">解いた問題</div><div class="v"><span id="sumTotal">0</span><small> 問</small></div><div class="s">この端末の累計（全期間）</div></div>
+      <div class="sum-card"><div class="k">総合正答率</div><div class="v"><span id="sumRate">—</span></div><div class="s" id="sumCorrect">まだ解いていません</div></div>
+      <div class="sum-card"><div class="k">いちばん苦手</div><div class="v" style="font-size:16px;padding-top:4px;line-height:1.35" id="sumWeak">—</div><div class="s">5問以上解いた単元から判定</div></div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="画面切り替え">
+    <button class="tab" role="tab" id="tab-home" aria-selected="true" data-view="home">問題を選ぶ</button>
+    <button class="tab" role="tab" id="tab-quiz" aria-selected="false" data-view="quiz" disabled style="opacity:.45">演習中</button>
+    <button class="tab" role="tab" id="tab-stats" aria-selected="false" data-view="stats">成績・苦手分野</button>
+  </nav>
+
+  <!-- ============ HOME ============ -->
+  <section class="view active" id="view-home">
+    <div id="srsWrap"></div>
+
+    <div class="name-box">
+      <label for="nameInput">名前</label>
+      <input type="text" id="nameInput" placeholder="名前" autocomplete="off" />
+    </div>
+
+    <div id="resumeWrap"></div>
+
+    <div class="sec">
+      <h2 style="margin:0 0 4px;font-size:18px">出題範囲の絞り込み</h2>
+      <p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">年度別・セクション別・教科別・ランダム・類題など、すべての解き方に適用されます。「既出」は、この端末で1回以上解いた問題です。</p>
+      <div class="filter-opts" role="group" aria-label="出題範囲の絞り込み">
+        <button type="button" data-filter="all" aria-pressed="true">すべて</button>
+        <button type="button" data-filter="seen" aria-pressed="false">解いたことのある問題だけ</button>
+        <button type="button" data-filter="unseen" aria-pressed="false">解いたことのない問題だけ</button>
+      </div>
+      <p class="desc" id="filterNote" style="margin:10px 0 0;color:var(--ink-2);font-size:13px"></p>
+    </div>
+
+    <div class="sec study-sec">
+      <h2 style="margin:0 0 4px;font-size:18px">勉強時間</h2>
+      <p class="desc" style="margin:0 0 12px;color:var(--ink-2);font-size:13.5px">演習にかかった時間は自動で記録され、累計に加算されます。</p>
+      <div class="study-grid">
+        <div class="sum-card"><div class="k">今日の勉強時間</div><div class="v" style="font-size:21px" id="studyToday">0秒</div></div>
+        <div class="sum-card"><div class="k">累計の勉強時間</div><div class="v" style="font-size:21px" id="studyTotal">0秒</div></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead1" aria-expanded="false" aria-controls="modeBody1"><span class="sec-num">1</span><span class="mode-title">年度別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody1" hidden>
+        <p class="desc mode-desc">セクション順（必須→A→B→C→D）に全問を通して出題します。</p>
+        <div class="grid years" id="yearGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead2" aria-expanded="false" aria-controls="modeBody2"><span class="sec-num">2</span><span class="mode-title">セクション別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody2" hidden>
+        <p class="desc mode-desc">年度を選んでから、必須・A・B・C・Dのセクションを選ぶと、そのセクションの問題だけを問番号順に解けます。</p>
+        <div class="grid years" id="sectionGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">3</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody3" hidden>
+        <p class="desc mode-desc">科目を選んで、その科目の問題だけを順番に解きます。</p>
+        <div class="grid subjects" id="subjectGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead4" aria-expanded="false" aria-controls="modeBody4"><span class="sec-num">4</span><span class="mode-title">ランダムに解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody4" hidden>
+        <p class="desc mode-desc">本番形式の腕試しに。全年度ランダムは全4,007問から10問を抽出します。</p>
+        <div class="list-picks">
+          <button class="theme-row" id="btnRandomAll"><span><span class="tt">全年度ランダム</span><br /><span class="tm">全年度・全科目から10問</span></span><span class="pill">10問</span></button>
+        </div>
+        <p class="desc" style="margin-top:14px;font-weight:700;color:var(--ink)">科目別ランダム（科目を選ぶと、その科目の収録問題をランダム順に出題）</p>
+        <div class="grid subjects" id="subjectRandomGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">類題をまとめて解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody5" hidden>
+        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
+        <div class="list-picks" id="themeList"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead6" aria-expanded="false" aria-controls="modeBody6"><span class="sec-num">6</span><span class="mode-title">間違えた問題だけを解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody6" hidden>
+        <p class="desc mode-desc">どのモードで解いても、最新の回答が不正解だった問題だけがここに集まります（この端末に保存され、アプリを閉じても残ります）。科目を選ぶと、その科目の間違えた問題をランダムな順番で出題します。解き直して正解すると、その問題はここから外れます。</p>
+        <div id="wrongWrap"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><div class="sec-num">7</div><div><h2>見直し（自信なしチェック）</h2><p class="desc">演習中に「自信なし」とチェックした問題がここに集まります。チェックはこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
+      <div id="reviewWrap"></div>
+      <div id="memoWrap"></div>
+    </div>
+
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section class="view" id="view-quiz">
+    <div class="sec" id="quizCard">
+      <div class="quiz-top">
+        <span class="quiz-label" id="quizLabel">演習</span>
+        <span class="quiz-count" id="quizCount"></span>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="progressBar" style="width:0%"></i></div>
+      <div id="quizBody"></div>
+    </div>
+  </section>
+
+  <!-- ============ STATS ============ -->
+  <section class="view" id="view-stats">
+    <div id="weakCallout"></div>
+    <div class="sec">
+      <h2 style="margin:0 0 4px;font-size:18px">科目別の正答率</h2>
+      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを教科別モードで解き直すのがおすすめです。</p>
+      <div id="subjectBars"></div>
+    </div>
+    <div class="sec" id="yearRateSec">
+      <h2 style="margin:0 0 4px;font-size:18px">年度別の正答率</h2>
+      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">この端末でこれまでに解いた問題の累計です。どのモードで解いても、その問題の年度に加算されます。</p>
+      <div id="yearBars"></div>
+    </div>
+    <div class="sec">
+      <h2 style="margin:0;font-size:18px">最近の回答履歴</h2>
+      <div id="historyWrap"></div>
+      <div class="btn-row">
+        <button class="btn secondary" id="btnCsv" type="button">成績をCSVでダウンロード</button>
+        <button class="btn ghost" id="btnReset" type="button">成績をリセット</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    収録問題は第77回（328問）・第76回（328問）・第75回（329問）・第74回（330問）・第73回（330問）・第72回（330問）・第71回（313問）・第70回（329問）・第69回（326問）・第68回（330問）・第67回（330問）・第66回（328問）・第65回（38問）・第64回（38問）の獣医師国家試験問題、合計4,007問です（第65回・第64回はD問題のみを収録しています。本試験で採点除外となった問題は出題対象から外しています）。<br />
+    このページは index.html のファイル1つで動作します。<br />
+    <span id="copyIdText" style="font-size:11px"></span>
+  </footer>
+</div>
+
+<div class="lock-screen" id="lockScreen" role="alert">
+  <div class="lock-card">
+    <p class="lock-title">このコピーは無効になりました</p>
+    <p class="lock-sub">このアプリは現在ご利用いただけません。</p>
+  </div>
+</div>
+
+<div class="study-celebration" id="studyCelebration" role="alertdialog" aria-label="勉強時間の節目のお祝い">
+  <div class="sc-card">
+    <p class="c-emoji" id="scEmoji" aria-hidden="true">🎉</p>
+    <p class="sc-title" id="scTitle">累計10時間達成！</p>
+    <p class="sc-msg" id="scMsg"></p>
+    <p class="sc-sub" id="scSub"></p>
+    <button type="button" class="btn" id="btnStudyCelebrationClose">ありがとう！</button>
+  </div>
+</div>
+
+<div class="toast" id="appToast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ================= 問題バンク（第77回328問・第76回328問・第75回329問・第74回330問・第73回330問・第72回330問・第71回313問・第70回329問・第69回326問・第68回330問・第67回330問・第66回328問・第65回38問（D問題のみ）・第64回38問（D問題のみ）＝全4007問、採点除外を除く／画像は元のJPEGバイトのまま data URI としてこのファイルに埋め込み済みで、表示する問題の分だけ描画する） ================= */
+var QUESTIONS = [];
+function __ktBootApp(){
+
+/* ============ 画像の表示失敗対策 ============
+   画像は data URI でこのファイル自体に埋め込んであるため、外部ファイルの
+   読み込みは発生しない。万一表示に失敗した場合は、黙って空白にせず
+   1回だけ再試行し、それでも駄目ならその場にメッセージを表示する。 */
+window.addEventListener("error", function(e){
+  var t = e && e.target;
+  if(!t || t.tagName !== "IMG" || !t.classList || !t.classList.contains("qimg")) return;
+  var src = t.getAttribute("src") || "";
+  if(!t.getAttribute("data-retry")){
+    t.setAttribute("data-retry", "1");
+    t.removeAttribute("src");
+    t.setAttribute("src", src);
+    return;
+  }
+  var note = document.createElement("div");
+  note.className = "img-fallback";
+  note.textContent = "画像を表示できませんでした。ページを再読み込みして、もう一度開いてみてください。";
+  if(t.parentNode) t.parentNode.replaceChild(note, t);
+}, true);
+
+var YEARS = [];
+QUESTIONS.forEach(function(q){ if(YEARS.indexOf(q.year)<0) YEARS.push(q.year); });
+var SUBJECTS = [];
+QUESTIONS.forEach(function(q){ if(SUBJECTS.indexOf(q.subject)<0) SUBJECTS.push(q.subject); });
+
+/* ================= 連問ブロック（共通の課題文・症例文を共有する問題のグループ化） =================
+   同一年度・同一セクション内で、共通の課題文（症例文・図など）を読み、連続した問番号で
+   答える問題同士（特にD問題に多い）を「連問ブロック」として1つにまとめて扱う。
+   問題そのものは合体させない（回答履歴・採点・成績送信は従来どおり1問単位）ので、
+   ブロックは出題順を決めるためだけに使う。
+   判定は2段構え：
+   1) 問題文中の「問X、問Yに答えよ（を答えよ／に応えよ）」という参照に自分の問番号が
+      含まれていれば、その参照番号の組をブロックとする。
+   2) 参照の数字が読み取れない問題（第67回の一部など）は冒頭の「課題○」番号でまとめ、
+      問番号が連続するもの同士だけをブロックとする（すでに 1) でブロックに入った問題は除く）。 */
+var QBYKEY = {};
+QUESTIONS.forEach(function(q){ QBYKEY[q.year + "|" + q.section + "|" + q.qnum] = q; });
+var LINK_BLOCKS = []; /* 要素は問番号昇順に並んだ問題オブジェクトの配列（2問以上） */
+var BLOCK_OF = {};    /* 問題ID -> LINK_BLOCKS のインデックス（単独の問題は入らない） */
+(function buildLinkBlocks(){
+  var parent = {};
+  function find(x){ while(parent[x] !== x){ parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+  function union(a, b){ var ra = find(a), rb = find(b); if(ra !== rb) parent[ra] = rb; }
+  QUESTIONS.forEach(function(q){ parent[q.id] = q.id; });
+  function fwNum(s){ return parseInt(String(s).replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }), 10); }
+  /* 1) 設問参照によるグループ化 */
+  var refRe = /問\s*([0-9０-９]+(?:\s*[、，,・]\s*問?\s*[0-9０-９]+)+)\s*(?:に答え|を答え|に応え)/;
+  var refBlocked = {};
+  QUESTIONS.forEach(function(q){
+    var m = refRe.exec(q.q || "");
+    if(!m) return;
+    var nums = [];
+    var parts = m[1].match(/[0-9０-９]+/g) || [];
+    parts.forEach(function(p){ var n = fwNum(p); if(!isNaN(n)) nums.push(n); });
+    if(nums.indexOf(q.qnum) < 0) return;
+    refBlocked[q.id] = 1;
+    nums.forEach(function(n){
+      var other = QBYKEY[q.year + "|" + q.section + "|" + n];
+      if(other) union(q.id, other.id);
+    });
+  });
+  /* 2) 「課題○」番号による補完（参照で拾えなかった問題だけ、問番号が連続する範囲で） */
+  var kadaiRe = /^\s*課題\s*([0-9０-９]+)/;
+  var kadaiGroups = {};
+  QUESTIONS.forEach(function(q){
+    var m = kadaiRe.exec(q.q || "");
+    if(!m) return;
+    var k = q.year + "|" + q.section + "|" + fwNum(m[1]);
+    (kadaiGroups[k] = kadaiGroups[k] || []).push(q);
+  });
+  Object.keys(kadaiGroups).forEach(function(k){
+    var rest = kadaiGroups[k].filter(function(q){ return !refBlocked[q.id]; })
+      .slice().sort(function(a, b){ return a.qnum - b.qnum; });
+    var run = [];
+    function flush(){
+      if(run.length >= 2) for(var i = 1; i < run.length; i++) union(run[0].id, run[i].id);
+      run = [];
+    }
+    rest.forEach(function(q){
+      if(run.length && q.qnum !== run[run.length - 1].qnum + 1) flush();
+      run.push(q);
+    });
+    flush();
+  });
+  var byRoot = {};
+  QUESTIONS.forEach(function(q){
+    var r = find(q.id);
+    (byRoot[r] = byRoot[r] || []).push(q);
+  });
+  Object.keys(byRoot).forEach(function(r){
+    var members = byRoot[r];
+    if(members.length < 2) return;
+    members.sort(function(a, b){ return a.qnum - b.qnum; });
+    var idx = LINK_BLOCKS.length;
+    LINK_BLOCKS.push(members);
+    members.forEach(function(q){ BLOCK_OF[q.id] = idx; });
+  });
+})();
+/* プール（問題オブジェクトの配列）を連問ブロック単位にまとめる。
+   ブロック内は問番号の昇順。プールに一部しか含まれないブロックは単独扱い。 */
+function groupIntoBlocks(list){
+  var inList = {};
+  list.forEach(function(q){ inList[q.id] = 1; });
+  var used = {}, blocks = [];
+  list.forEach(function(q){
+    if(used[q.id]) return;
+    var bi = BLOCK_OF[q.id];
+    if(bi != null){
+      var members = LINK_BLOCKS[bi].filter(function(m){ return inList[m.id]; });
+      if(members.length >= 2){
+        members.forEach(function(m){ used[m.id] = 1; });
+        blocks.push(members);
+        return;
+      }
+    }
+    used[q.id] = 1;
+    blocks.push([q]);
+  });
+  return blocks;
+}
+/* 既出／未出フィルターでブロックの一部だけが残った場合に、同じモードの範囲（universe）に
+   含まれる相方を補ってブロックが割れないようにする。並びは universe の順序を保つ。 */
+function completeBlocks(pool, universe){
+  var inPool = {};
+  pool.forEach(function(q){ inPool[q.id] = 1; });
+  pool.forEach(function(q){
+    var bi = BLOCK_OF[q.id];
+    if(bi == null) return;
+    LINK_BLOCKS[bi].forEach(function(m){ inPool[m.id] = 1; });
+  });
+  return universe.filter(function(q){ return inPool[q.id]; });
+}
+/* 出題順の決定：番号順モード（noShuffle）は従来どおりプールの順序のまま。
+   ランダム系はブロック単位でシャッフルし、ブロック内は問番号の昇順で連番にする。
+   sample 指定時はブロック単位で抽選し、指定問数に達するまでブロックごと取り込む
+   （ブロックが割れないため、合計が指定より1問多くなることがある）。 */
+function orderWithBlocks(pool, meta){
+  if(meta && meta.noShuffle) return pool.slice();
+  var blocks = shuffle(groupIntoBlocks(pool));
+  if(meta && meta.sample){
+    var picked = [], n = 0;
+    for(var i = 0; i < blocks.length && n < meta.sample; i++){ picked.push(blocks[i]); n += blocks[i].length; }
+    blocks = picked;
+  }
+  var out = [];
+  blocks.forEach(function(b){ b.forEach(function(q){ out.push(q); }); });
+  return out;
+}
+/* 問題画面に出す連問タグ（このセッションに相方が一緒に含まれているときだけ表示） */
+function linkedTagHtml(q){
+  var bi = BLOCK_OF[q.id];
+  if(bi == null || !session) return "";
+  var members = LINK_BLOCKS[bi].filter(function(m){ return session.queue.indexOf(m.id) >= 0; });
+  if(members.length < 2) return "";
+  return '<span class="tag linked">連問 ' + members.map(function(m){ return "問" + m.qnum; }).join("・") + '（セット）</span>';
+}
+
+/* ================= 正解ヘルパー（複数正解の問題は answer が配列になる） ================= */
+function answerIdxs(q){ return Array.isArray(q.answer) ? q.answer : [q.answer]; }
+function isMulti(q){ return answerIdxs(q).length > 1; }
+function isExactMatch(pickedArr, q){
+  var ans = answerIdxs(q);
+  if(pickedArr.length !== ans.length) return false;
+  return pickedArr.every(function(i){ return ans.indexOf(i) >= 0; });
+}
+function answerLabel(q){
+  return answerIdxs(q).map(function(i){ return (i+1)+"．"+escapeHtml(q.choices[i]); }).join(" ／ ");
+}
+
+/* ================= 状態（セッション内のみ保持） ================= */
+var answerLog = []; /* {qId, correct, subject, year, theme, picked, at} */
+var session = null; /* {queue:[ids], idx, label, answeredCurrent} */
+
+/* ================= 累計成績（端末内の localStorage: kt_stats に保存） =================
+   total・correct: 全体の合計 / units: {"科目||単元": {total, correct}} / years: {"第○回": {total, correct}}
+   answerLog とまったく同じ範囲（見直し・間違えた問題だけモードの回答も含む）を
+   セッションをまたいで加算し続ける。ファイルを開き直してもリセットされない。 */
+function loadStats(){
+  var d = { total:0, correct:0, units:{}, years:{} };
+  try{
+    var raw = JSON.parse(lsGet("kt_stats") || "null");
+    if(raw){
+      if(typeof raw.total === "number") d.total = raw.total;
+      if(typeof raw.correct === "number") d.correct = raw.correct;
+      if(raw.units && typeof raw.units === "object") d.units = raw.units;
+      if(raw.years && typeof raw.years === "object") d.years = raw.years;
+    }
+  }catch(e){}
+  return d;
+}
+function saveStats(d){ lsSet("kt_stats", JSON.stringify(d)); }
+var cumStats = loadStats();
+function recordCumStats(q, correct){
+  cumStats.total++;
+  if(correct) cumStats.correct++;
+  var key = q.subject + "||" + (q.theme || "その他");
+  var u = cumStats.units[key];
+  if(!u){ u = { total:0, correct:0 }; cumStats.units[key] = u; }
+  u.total++;
+  if(correct) u.correct++;
+  if(!cumStats.years) cumStats.years = {};
+  if(q.year){
+    var yr = cumStats.years[q.year];
+    if(!yr){ yr = { total:0, correct:0 }; cumStats.years[q.year] = yr; }
+    yr.total++;
+    if(correct) yr.correct++;
+  }
+  saveStats(cumStats);
+}
+/* 苦手な単元：5問以上解いた単元だけを対象に、正答率が低い順に最大 limit 件 */
+function weakestUnits(limit){
+  var list = [];
+  Object.keys(cumStats.units).forEach(function(key){
+    var u = cumStats.units[key];
+    if(u.total >= 5){
+      var parts = key.split("||");
+      list.push({ subject:parts[0], theme:parts.slice(1).join("||"), total:u.total, correct:u.correct, rate:u.correct/u.total });
+    }
+  });
+  list.sort(function(a,b){
+    if(a.rate !== b.rate) return a.rate - b.rate;
+    return b.total - a.total;
+  });
+  return list.slice(0, limit || 5);
+}
+
+/* ================= 連続正解カウンター＋動物の声（本体アプリと同一仕様） =================
+   Milestones: 5 consecutive correct → cat, 10 → dog, 15 → cow,
+   20 → chicken at full power. Sounds are synthesized with Web Audio
+   (no audio files); the chicken is deliberately the longest & loudest. */
+var streak = 0;
+var maxStreak = 0;
+var soundEnabled = true;
+var audioCtxRef = { current: null };
+
+function milestoneForStreak(s){
+  if(s === 5) return { kind:"cat" };
+  if(s === 10) return { kind:"dog" };
+  if(s === 15) return { kind:"cow" };
+  if(s === 20 || (s > 20 && s % 20 === 0)) return { kind:"chicken" };
+  return null;
+}
+
+function ensureAudioContext(ref){
+  try{
+    if(!ref.current){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      ref.current = new AC();
+    }
+    if(ref.current.state === "suspended"){ ref.current.resume(); }
+    return ref.current;
+  }catch(e){ return null; }
+}
+
+function playCatSound(ctx){
+  var t0 = ctx.currentTime + 0.02;
+  var master = ctx.createGain();
+  master.gain.value = 0.55;
+  master.connect(ctx.destination);
+  // One drawn-out meow, repeated once a touch higher — unmistakably cat-like.
+  [0, 0.85].forEach(function(offset, idx){
+    var start = t0 + offset;
+    var dur = idx === 0 ? 0.72 : 0.55;
+    var osc = ctx.createOscillator();
+    osc.type = "sine";
+    var base = idx === 0 ? 620 : 700;
+    osc.frequency.setValueAtTime(base, start);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.45, start + dur * 0.3);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.72, start + dur);
+    // Vibrato for a wavering cry
+    var lfo = ctx.createOscillator();
+    lfo.frequency.value = 11;
+    var lfoGain = ctx.createGain();
+    lfoGain.gain.value = 18;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.9, start + 0.09);
+    gain.gain.setValueAtTime(0.9, start + dur * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    // A faint harmonic makes it less like a pure beep
+    var harm = ctx.createOscillator();
+    harm.type = "triangle";
+    harm.frequency.setValueAtTime(base * 2, start);
+    harm.frequency.exponentialRampToValueAtTime(base * 2.9, start + dur * 0.3);
+    harm.frequency.exponentialRampToValueAtTime(base * 1.44, start + dur);
+    var harmGain = ctx.createGain();
+    harmGain.gain.setValueAtTime(0.0001, start);
+    harmGain.gain.exponentialRampToValueAtTime(0.18, start + 0.09);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain);
+    harm.connect(harmGain);
+    gain.connect(master);
+    harmGain.connect(master);
+    osc.start(start);
+    harm.start(start);
+    lfo.start(start);
+    osc.stop(start + dur + 0.05);
+    harm.stop(start + dur + 0.05);
+    lfo.stop(start + dur + 0.05);
+  });
+}
+
+function playDogSound(ctx){
+  var t0 = ctx.currentTime + 0.02;
+  var master = ctx.createGain();
+  master.gain.value = 0.7;
+  master.connect(ctx.destination);
+  // Three sharp barks: "wan! wan! wan!"
+  [0, 0.32, 0.64].forEach(function(offset){
+    var start = t0 + offset;
+    var dur = 0.22;
+    var osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(280, start);
+    osc.frequency.exponentialRampToValueAtTime(110, start + dur);
+    var filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 900;
+    filter.Q.value = 2;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(1, start + 0.02);
+    gain.gain.setValueAtTime(1, start + dur * 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+    // Breath / noise burst layered under each bark
+    var bufferSize = Math.floor(ctx.sampleRate * dur);
+    var buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for(var i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    var noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    var noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = "bandpass";
+    noiseFilter.frequency.value = 600;
+    var noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.35;
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(master);
+    noise.start(start);
+  });
+}
+
+function playCowSound(ctx){
+  var t0 = ctx.currentTime + 0.02;
+  var master = ctx.createGain();
+  master.gain.value = 0.75;
+  master.connect(ctx.destination);
+  // One long, low "moo" with a slow swell, then a shorter second moo.
+  [0, 1.55].forEach(function(offset, idx){
+    var start = t0 + offset;
+    var dur = idx === 0 ? 1.35 : 0.95;
+    var osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(155, start);
+    osc.frequency.linearRampToValueAtTime(125, start + dur * 0.45);
+    osc.frequency.linearRampToValueAtTime(145, start + dur);
+    var osc2 = ctx.createOscillator();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(78, start);
+    osc2.frequency.linearRampToValueAtTime(64, start + dur * 0.45);
+    osc2.frequency.linearRampToValueAtTime(73, start + dur);
+    var lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.5;
+    var lfoGain = ctx.createGain();
+    lfoGain.gain.value = 7;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    var filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 520;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.95, start + 0.22);
+    gain.gain.setValueAtTime(0.95, start + dur * 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(start);
+    osc2.start(start);
+    lfo.start(start);
+    osc.stop(start + dur + 0.05);
+    osc2.stop(start + dur + 0.05);
+    lfo.stop(start + dur + 0.05);
+  });
+}
+
+function playChickenSound(ctx){
+  // FULL POWER chicken: rapid clucks building up, then a loud, long crow.
+  var t0 = ctx.currentTime + 0.02;
+  var master = ctx.createGain();
+  master.gain.value = 1; // loudest of the four — this is the 全力 one
+  master.connect(ctx.destination);
+  // 1) Frantic clucks: ko-ko-ko-ko-ko!
+  var cluckCount = 7;
+  for(var i = 0; i < cluckCount; i++){
+    var start = t0 + i * 0.13;
+    var dur = 0.09;
+    var osc = ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(880 + (i % 3) * 90, start);
+    osc.frequency.exponentialRampToValueAtTime(520, start + dur);
+    var filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1400;
+    filter.Q.value = 1.2;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.55, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+  // 2) The crow: ko-ke-kokkooooo! — three rising syllables, last one long & blaring
+  var crowStart = t0 + cluckCount * 0.13 + 0.18;
+  var syllables = [
+    { at: 0, dur: 0.22, from: 680, to: 1080, vol: 0.75 },
+    { at: 0.26, dur: 0.22, from: 760, to: 1240, vol: 0.85 },
+    { at: 0.52, dur: 0.95, from: 920, to: 620, vol: 1 }
+  ];
+  syllables.forEach(function(s){
+    var start = crowStart + s.at;
+    // Two detuned saws = harsh, brassy crow
+    [0, 7].forEach(function(detune){
+      var osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.detune.value = detune;
+      osc.frequency.setValueAtTime(s.from, start);
+      osc.frequency.exponentialRampToValueAtTime(s.to, start + s.dur * 0.7);
+      if(s.dur > 0.5){
+        osc.frequency.linearRampToValueAtTime(s.to * 0.88, start + s.dur);
+      }
+      var lfo = ctx.createOscillator();
+      lfo.frequency.value = 22;
+      var lfoGain = ctx.createGain();
+      lfoGain.gain.value = s.dur > 0.5 ? 26 : 10;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      var filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1600;
+      filter.Q.value = 0.7;
+      var gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(s.vol * 0.55, start + 0.03);
+      gain.gain.setValueAtTime(s.vol * 0.55, start + s.dur * 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + s.dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      osc.start(start);
+      lfo.start(start);
+      osc.stop(start + s.dur + 0.05);
+      lfo.stop(start + s.dur + 0.05);
+    });
+  });
+  // 3) Victory clucks trailing off
+  for(var j = 0; j < 4; j++){
+    var vstart = crowStart + 1.62 + j * 0.16;
+    var vdur = 0.09;
+    var vosc = ctx.createOscillator();
+    vosc.type = "square";
+    vosc.frequency.setValueAtTime(820 - j * 60, vstart);
+    vosc.frequency.exponentialRampToValueAtTime(480, vstart + vdur);
+    var vgain = ctx.createGain();
+    vgain.gain.setValueAtTime(0.0001, vstart);
+    vgain.gain.exponentialRampToValueAtTime(0.4, vstart + 0.015);
+    vgain.gain.exponentialRampToValueAtTime(0.0001, vstart + vdur);
+    vosc.connect(vgain);
+    vgain.connect(master);
+    vosc.start(vstart);
+    vosc.stop(vstart + vdur + 0.03);
+  }
+}
+
+/* 5問連続正解の声：ユーザー提供の音声（"Merry Christmas!"）を埋め込み再生する */
+var VOICE_SOUND_5 = "data:audio/mp4;base64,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NjUwcmNyZWF0ZWRfYXNzZXJ0aW9uc4OiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIIwAAtp1rN+HakSingTCf+0Wtm5GaYIsSfw9/rQKnUl5omN1cmx4KnNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuYWN0aW9ucy52MmRoYXNoWCA0goILwnimnHLr7nJkQHNfDyE86OWdCKwmzqcX/Q30C6JjdXJseCxzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guYm1mZi52M2RoYXNoWCB0qMEhRJhF4d0AqrYTmz//h68ujwu4s1WMkedZHm2AJWlzaWduYXR1cmV4GXNlbGYjanVtYmY9YzJwYS5zaWduYXR1cmVjYWxnZnNoYTI1NgAACIZqdW1iAAAAKWp1bWRjMmFzABEAEIAAAKoAOJtxA2MycGEuYXNzZXJ0aW9ucwAAAADoanVtYgAAACtqdW1kY2JvcgARABCAAACqADibcQNjMnBhLmhhc2guYm1mZi52MwAAAAC1Y2JvcqRqZXhjbHVzaW9uc4ShZXhwYXRoZS9mdHlwomV4cGF0aGUvdXVpZGRkYXRhgaJmb2Zmc2V0CGV2YWx1ZVDY/sPWGw5IPJKXWCiHfsSBoWV4cGF0aGUvbWZyYaFleHBhdGhlL2ZyZWVjYWxnZnNoYTI1NmRoYXNoWCDN5/10xB14zjAYT4dsmoIc+XY+7XrsUeed0WqNK3XjKGRuYW1lbkJNRkYgZmlsZSBoYXNoAAABj2p1bWIAAAApanVtZGNib3IAEQAQgAAAqgA4m3EDYzJwYS5hY3Rpb25zLnYyAAAAAV5jYm9yoWdhY3Rpb25zg6JmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggjAAC2nWs34dqRKKeBMJ/7Ra2bkZpgixJ/D3+tAqdSXmiZmFjdGlvbmxjMnBhLnRyaW1tZWRxZGlnaXRhbFNvdXJjZVR5cGV4OWh0dHA6Ly9jdi5pcHRjLm9yZy9uZXdzY29kZXMvZGlnaXRhbHNvdXJjZXR5cGUvaHVtYW5FZGl0c6JmYWN0aW9ubGMycGEudHJpbW1lZHFkaWdpdGFsU291cmNlVHlwZXg5aHR0cDovL2N2LmlwdGMub3JnL25ld3Njb2Rlcy9kaWdpdGFsc291cmNldHlwZS9odW1hbkVkaXRzAAAF3mp1bWIAAAAsanVtZGNib3IAEQAQgAAAqgA4m3EDYzJwYS5pbmdyZWRpZW50LnYzAAAABapjYm9ypGxyZWxhdGlvbnNoaXBocGFyZW50T2ZxdmFsaWRhdGlvblJlc3VsdHOhbmFjdGl2ZU1hbmlmZXN0o2dmYWlsdXJlgGdzdWNjZXNziKJkY29kZXN0aW1lU3RhbXAudmFsaWRhdGVkY3VybHhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTowMzcxYWUzNi05YjQxLTZjZDctMzQzMi00OGZmOWFkOWIyY2QvYzJwYS5zaWduYXR1cmWiZGNvZGVxdGltZVN0YW1wLnRydXN0ZWRjdXJseE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjAzNzFhZTM2LTliNDEtNmNkNy0zNDMyLTQ4ZmY5YWQ5YjJjZC9jMnBhLnNpZ25hdHVyZaJkY29kZXgZc2lnbmluZ0NyZWRlbnRpYWwudHJ1c3RlZGN1cmx4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MDM3MWFlMzYtOWI0MS02Y2Q3LTM0MzItNDhmZjlhZDliMmNkL2MycGEuc2lnbmF0dXJlomRjb2RleB1jbGFpbVNpZ25hdHVyZS5pbnNpZGVWYWxpZGl0eWN1cmx4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MDM3MWFlMzYtOWI0MS02Y2Q3LTM0MzItNDhmZjlhZDliMmNkL2MycGEuc2lnbmF0dXJlomRjb2RleBhjbGFpbVNpZ25hdHVyZS52YWxpZGF0ZWRjdXJseE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjAzNzFhZTM2LTliNDEtNmNkNy0zNDMyLTQ4ZmY5YWQ5YjJjZC9jMnBhLnNpZ25hdHVyZaJkY29kZXgZYXNzZXJ0aW9uLmhhc2hlZFVSSS5tYXRjaGN1cmx4XnNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MDM3MWFlMzYtOWI0MS02Y2Q3LTM0MzItNDhmZjlhZDliMmNkL2MycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjKiZGNvZGV4GWFzc2VydGlvbi5oYXNoZWRVUkkubWF0Y2hjdXJseGBzZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjAzNzFhZTM2LTliNDEtNmNkNy0zNDMyLTQ4ZmY5YWQ5YjJjZC9jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmJtZmYudjOiZGNvZGV4GGFzc2VydGlvbi5ibWZmSGFzaC5tYXRjaGN1cmx4YHNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MDM3MWFlMzYtOWI0MS02Y2Q3LTM0MzItNDhmZjlhZDliMmNkL2MycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guYm1mZi52M21pbmZvcm1hdGlvbmFsgaJkY29kZXgec2lnbmluZ0NyZWRlbnRpYWwub2NzcC5za2lwcGVkY3VybHhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTowMzcxYWUzNi05YjQxLTZjZDctMzQzMi00OGZmOWFkOWIyY2QvYzJwYS5zaWduYXR1cmVuYWN0aXZlTWFuaWZlc3SiY3VybHg+c2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTowMzcxYWUzNi05YjQxLTZjZDctMzQzMi00OGZmOWFkOWIyY2RkaGFzaFggbVxSbaiQuyVtsCWwFNOlASGtLyZ61Yo7467WJEYNUsNuY2xhaW1TaWduYXR1cmWiY3VybHhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTowMzcxYWUzNi05YjQxLTZjZDctMzQzMi00OGZmOWFkOWIyY2QvYzJwYS5zaWduYXR1cmVkaGFzaFggq5u0nEPYKCoJ2asa0ufc1k4P569eYj4uJ/5B1YnRcxkAAAkSbW9vdgAAAGxtdmhkAAAAAOcwJiHnMCYhAAAnEAAALQAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAHltZXRhAAAAJGhkbHIAAAAAAAAAAG1kdGEAAAAAAAAAAAAAAAAAAAAAAAAAK2tleXMAAAAAAAAAAQAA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";
+function playMerryChristmasSound(){
+  try{
+    var a = new Audio(VOICE_SOUND_5);
+    var p = a.play();
+    if(p && typeof p.catch === "function"){ p.catch(function(){}); }
+  }catch(e){
+    // Sound is a bonus — never let it break answering.
+  }
+}
+
+function playAnimalSound(ctxRef, kind){
+  var ctx = ensureAudioContext(ctxRef);
+  if(!ctx) return;
+  try{
+    if(kind === "cat") playMerryChristmasSound();
+    else if(kind === "dog") playDogSound(ctx);
+    else if(kind === "cow") playCowSound(ctx);
+    else playChickenSound(ctx);
+  }catch(e){
+    // Sound is a bonus — never let it break answering.
+  }
+}
+
+function streakPillHtml(){
+  return '<span class="streak-pill'+(streak >= 5 ? " hot" : "")+'" id="streakPill">'+(streak >= 2 ? "🔥" : "🎯")+" "+streak+'問連続正解中</span>';
+}
+function soundBtnHtml(){
+  return '<button type="button" class="sound-btn" id="btnSound" aria-pressed="'+(soundEnabled ? "true" : "false")+'" aria-label="'+(soundEnabled ? "動物の声をオフにする" : "動物の声をオンにする")+'">'+(soundEnabled ? "🔊 声あり" : "🔇 声なし")+'</button>';
+}
+function updateStreakPill(){
+  var el = document.getElementById("streakPill");
+  if(el){
+    el.className = "streak-pill" + (streak >= 5 ? " hot" : "");
+    el.textContent = (streak >= 2 ? "🔥" : "🎯") + " " + streak + "問連続正解中";
+  }
+  var bar = document.getElementById("streakBar");
+  if(bar) bar.setAttribute("aria-label", streak > 0 ? ("現在 " + streak + "問連続正解中") : "連続正解カウンター");
+}
+function bindSoundBtn(){
+  var b = document.getElementById("btnSound");
+  if(!b) return;
+  b.addEventListener("click", function(){
+    soundEnabled = !soundEnabled;
+    b.textContent = soundEnabled ? "🔊 声あり" : "🔇 声なし";
+    b.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+    b.setAttribute("aria-label", soundEnabled ? "動物の声をオフにする" : "動物の声をオンにする");
+    // Unlock audio on tap so the milestone cry can play later
+    if(soundEnabled) ensureAudioContext(audioCtxRef);
+  });
+}
+function maxStreakHtml(){
+  if(maxStreak < 2) return "";
+  return '<p style="margin:2px 0 0"><span class="finish-max">最大 '+maxStreak+'問連続正解</span></p>';
+}
+
+/* ================= 自信なしチェック（端末内に保存。成績送信には含めない） ================= */
+function loadFlags(){ try{ return JSON.parse(lsGet("kt_flags") || "[]"); }catch(e){ return []; } }
+function saveFlags(arr){ lsSet("kt_flags", JSON.stringify(arr)); }
+function isFlagged(id){ return loadFlags().indexOf(id) >= 0; }
+function toggleFlag(id){
+  var arr = loadFlags();
+  var i = arr.indexOf(id);
+  if(i >= 0){ arr.splice(i,1); } else { arr.push(id); }
+  saveFlags(arr);
+  return i < 0;
+}
+function flaggedQuestions(){
+  var flags = loadFlags();
+  var secOrder = {"必須":0,"A":1,"B":2,"C":3,"D":4};
+  return QUESTIONS.filter(function(q){ return flags.indexOf(q.id) >= 0; })
+    .slice().sort(function(a,b){
+      var dy = YEARS.indexOf(a.year) - YEARS.indexOf(b.year);
+      if(dy !== 0) return dy;
+      var d = (secOrder[a.section]||0) - (secOrder[b.section]||0);
+      return d !== 0 ? d : a.qnum - b.qnum;
+    });
+}
+var FLAG_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 21V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 4.5c3.5-2 6.5 2 11 .5v8c-4.5 1.5-7.5-2.5-11-.5" fill="currentColor"/></svg>';
+function flagBtnHtml(q){
+  var on = isFlagged(q.id);
+  return '<button type="button" class="flag-btn" id="btnFlag" aria-pressed="'+(on?"true":"false")+'">' + FLAG_SVG
+    + '<span>' + (on ? "チェック済み（自信なし）" : "自信なしとしてチェック") + '</span></button>';
+}
+function bindFlagBtn(q){
+  var btn = document.getElementById("btnFlag");
+  if(!btn) return;
+  btn.addEventListener("click", function(){
+    var on = toggleFlag(q.id);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.innerHTML = FLAG_SVG + '<span>' + (on ? "チェック済み（自信なし）" : "自信なしとしてチェック") + '</span>';
+  });
+}
+
+/* ================= 間違えた問題プール（問題ごとの最新結果を端末内に保存。どのモードで回答しても更新する。成績送信には含めない） ================= */
+function loadWrong(){ try{ return JSON.parse(lsGet("kt_wrong") || "[]"); }catch(e){ return []; } }
+function saveWrong(arr){ lsSet("kt_wrong", JSON.stringify(arr)); }
+function updateWrong(id, correct){
+  var arr = loadWrong();
+  var i = arr.indexOf(id);
+  if(correct){ if(i >= 0){ arr.splice(i,1); saveWrong(arr); } }
+  else if(i < 0){ arr.push(id); saveWrong(arr); }
+}
+function wrongQuestions(subject){
+  var wrong = loadWrong();
+  return QUESTIONS.filter(function(q){ return wrong.indexOf(q.id) >= 0 && (!subject || q.subject === subject); });
+}
+
+/* ================= 間隔反復リマインド（kt_srs = {問題ID: {stage, due}}。due は端末ローカル日付 "YYYY-MM-DD"） =================
+   通常モード（年度別・セクション別・教科別・ランダム・類題）と「間違えた問題だけ」モードで間違えた問題を登録する。
+   自信なし見直し（review）セッションの回答は対象外。kt_wrong プールとは独立。
+   stage の期日間隔は SRS_INTERVALS[stage] 日：登録（stage0）=翌日、正解で次段階へ（+3日→+7日→+14日→+30日）、
+   stage4 で正解したら卒業（登録解除）。復習で間違えたら stage0（翌日）に戻る。 */
+var SRS_INTERVALS = [1, 3, 7, 14, 30];
+function srsDateStrPlus(days){
+  var d = new Date(); d.setDate(d.getDate() + days);
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function srsTodayStr(){ return srsDateStrPlus(0); }
+function loadSrs(){
+  var out = {};
+  try{
+    var raw = JSON.parse(lsGet("kt_srs") || "null");
+    if(raw && typeof raw === "object"){
+      Object.keys(raw).forEach(function(id){
+        var e = raw[id];
+        if(e && typeof e.stage === "number" && e.stage >= 0 && e.stage <= 4 && typeof e.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.due)) out[id] = { stage: e.stage, due: e.due };
+      });
+    }
+  }catch(e){}
+  return out;
+}
+function saveSrs(map){ lsSet("kt_srs", JSON.stringify(map)); }
+function srsSetStage(map, id, stage){ map[id] = { stage: stage, due: srsDateStrPlus(SRS_INTERVALS[stage]) }; }
+/* 回答時点の SRS 更新。即時保存するので、セッションを途中で閉じても回答済み分は反映済みになる。
+   戻り値は解説欄に出す案内文の材料（対象外なら null）。 */
+function srsOnAnswer(id, correct){
+  var kind = (session && session.meta) ? session.meta.kind : null;
+  if(kind === "review") return null;
+  var map = loadSrs();
+  if(kind === "srs"){
+    if(correct){
+      var cur = map[id];
+      var st = cur ? cur.stage : 0;
+      if(st >= 4){ delete map[id]; saveSrs(map); return { mode: "srs", graduated: true }; }
+      srsSetStage(map, id, st + 1); saveSrs(map);
+      return { mode: "srs", days: SRS_INTERVALS[st + 1], stage: st + 1 };
+    }
+    srsSetStage(map, id, 0); saveSrs(map);
+    return { mode: "srs", wrongAgain: true };
+  }
+  if(!correct){
+    srsSetStage(map, id, 0); saveSrs(map);
+    return { mode: "register" };
+  }
+  return null;
+}
+function srsNoteHtml(info){
+  if(!info) return "";
+  var msg = "";
+  if(info.mode === "register") msg = "復習リマインド：この問題は明日の「今日の復習」に登録されました。";
+  else if(info.graduated) msg = "復習リマインド：この問題は復習を卒業しました。";
+  else if(info.wrongAgain) msg = "復習リマインド：明日もう一度「今日の復習」に出ます。";
+  else if(info.days) msg = "復習リマインド：次回の復習は " + info.days + " 日後です。";
+  if(!msg) return "";
+  return '<p class="ans" style="margin-top:10px">' + msg + '</p>';
+}
+function srsDueList(){
+  var map = loadSrs();
+  var today = srsTodayStr();
+  var qmap = {};
+  QUESTIONS.forEach(function(q){ qmap[q.id] = q; });
+  var list = [];
+  Object.keys(map).forEach(function(id){
+    var e = map[id], q = qmap[id];
+    if(q && e.due <= today) list.push({ q: q, stage: e.stage, due: e.due });
+  });
+  list.sort(function(a, b){
+    if(a.due !== b.due) return a.due < b.due ? -1 : 1;
+    if(a.stage !== b.stage) return b.stage - a.stage;
+    return a.q.qnum - b.q.qnum;
+  });
+  return list;
+}
+function srsDueQuestions(){ return srsDueList().map(function(d){ return d.q; }); }
+function srsTagHtml(q){
+  if(!session || !session.meta || session.meta.kind !== "srs") return "";
+  var e = loadSrs()[q.id];
+  if(!e) return "";
+  return '<span class="tag">復習 ' + (e.stage + 1) + ' / 5段階</span>';
+}
+function renderSrsBanner(){
+  var wrap = document.getElementById("srsWrap");
+  if(!wrap) return;
+  var due = srsDueList();
+  if(!due.length){ wrap.innerHTML = ""; return; }
+  var today = srsTodayStr(), overdue = 0;
+  due.forEach(function(d){ if(d.due < today) overdue++; });
+  wrap.innerHTML = '<div class="sec srs-sec">'
+    + '<div class="srs-head"><h2>今日の復習</h2><span class="srs-count">' + due.length + '<small> 問</small></span></div>'
+    + '<p class="desc" style="margin:6px 0 0;color:var(--ink-2);font-size:13.5px">間違えた問題が間隔を空けて再登場します。正解するたびに間隔が空き（翌日 → 3日後 → 1週間後 → 2週間後 → 1か月後）、最後まで正解すると卒業です。' + (overdue ? '期日を過ぎた ' + overdue + ' 問も含まれています。' : '') + '</p>'
+    + '<div class="btn-row"><button type="button" class="btn" id="btnStartSrs">今日の復習をはじめる（' + due.length + '問）</button></div></div>';
+  document.getElementById("btnStartSrs").addEventListener("click", function(){
+    var list = srsDueQuestions();
+    if(!list.length){ renderSrsBanner(); return; }
+    startQuiz(list, "今日の復習", { kind: "srs", noShuffle: true });
+  });
+}
+
+/* ================= 解いた回数（既出）の記録（問題ごとに端末内へ保存： kt_seen = {問題ID: 回答した回数}） ================= */
+function loadSeen(){ try{ return JSON.parse(lsGet("kt_seen") || "{}"); }catch(e){ return {}; } }
+function seenCount(id){ return loadSeen()[id] || 0; }
+function recordSeen(id){
+  var s = loadSeen();
+  s[id] = (s[id] || 0) + 1;
+  lsSet("kt_seen", JSON.stringify(s));
+}
+function seenTagHtml(q){
+  var n = seenCount(q.id);
+  return n > 0 ? '<span class="tag seen">既出 ×' + n + '</span>' : '';
+}
+
+/* ================= 出題範囲の絞り込み（すべての解き方に適用。選択は端末内に保存： kt_filter） ================= */
+function currentFilter(){
+  var f = lsGet("kt_filter");
+  return (f === "seen" || f === "unseen") ? f : "all";
+}
+function applySeenFilter(list){
+  var f = currentFilter();
+  if(f === "all") return list.slice();
+  var s = loadSeen();
+  return list.filter(function(q){
+    var seen = (s[q.id] || 0) > 0;
+    return f === "seen" ? seen : !seen;
+  });
+}
+function updateFilterNote(){
+  var el = document.getElementById("filterNote");
+  if(!el) return;
+  var s = loadSeen(), seen = 0;
+  QUESTIONS.forEach(function(q){ if((s[q.id] || 0) > 0) seen++; });
+  el.textContent = "既出（1回以上解いた）問題：" + seen + "問 ／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問（全" + QUESTIONS.length + "問）";
+}
+function initFilterUI(){
+  var btns = document.querySelectorAll("[data-filter]");
+  function sync(){
+    var f = currentFilter();
+    btns.forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-filter") === f ? "true" : "false");
+    });
+    updateFilterNote();
+  }
+  btns.forEach(function(b){
+    b.addEventListener("click", function(){
+      lsSet("kt_filter", b.getAttribute("data-filter"));
+      sync();
+    });
+  });
+  sync();
+}
+
+/* ================= 画面下部の通知（トースト） ================= */
+var toastTimer = null;
+function showToast(msg){
+  var el = document.getElementById("appToast");
+  if(!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 5200);
+}
+
+/* ================= マイメモ（問題ごとに端末内へ保存。成績送信には含めない） ================= */
+var MEMO_MAX_TEXT = 4000;
+var MEMO_MAX_IMGS = 6;
+function loadMemos(){ try{ return JSON.parse(lsGet("kt_memos") || "{}"); }catch(e){ return {}; } }
+function getMemo(id){
+  var m = loadMemos()[id];
+  return m ? {text:(m.text||""), images:(m.images||[]).slice()} : {text:"", images:[]};
+}
+function saveMemo(id, memo){
+  var all = loadMemos();
+  var text = (memo.text || "").slice(0, MEMO_MAX_TEXT);
+  var images = (memo.images || []).slice(0, MEMO_MAX_IMGS);
+  if(!text && !images.length){ delete all[id]; }
+  else { all[id] = {text:text, images:images, updatedAt:new Date().toISOString()}; }
+  try{ localStorage.setItem("kt_memos", JSON.stringify(all)); return true; }
+  catch(e){ return false; }
+}
+function hasMemo(id){
+  var m = loadMemos()[id];
+  return !!(m && ((m.text||"").length || (m.images||[]).length));
+}
+function memoQuestions(){
+  var memos = loadMemos();
+  var secOrder = {"必須":0,"A":1,"B":2,"C":3,"D":4};
+  return QUESTIONS.filter(function(q){
+    var m = memos[q.id];
+    return m && ((m.text||"").length || (m.images||[]).length);
+  }).slice().sort(function(a,b){
+    var dy = YEARS.indexOf(a.year) - YEARS.indexOf(b.year);
+    if(dy !== 0) return dy;
+    var d = (secOrder[a.section]||0) - (secOrder[b.section]||0);
+    return d !== 0 ? d : a.qnum - b.qnum;
+  });
+}
+function memoEditorHtml(){
+  return '<div class="memo">'
+    + '<div class="memo-head"><span class="memo-title">マイメモ</span><span class="memo-status"></span></div>'
+    + '<textarea class="memo-text" maxlength="'+MEMO_MAX_TEXT+'" rows="4" placeholder="この問題についてのメモを書けます"></textarea>'
+    + '<div class="memo-imgs"></div>'
+    + '<div class="memo-actions"><label class="btn secondary memo-add">画像を追加<input type="file" class="memo-file" accept="image/*" multiple hidden /></label><span class="memo-count"></span></div>'
+    + '<p class="memo-note">画像は最大'+MEMO_MAX_IMGS+'枚まで。コピーした画像をテキスト欄に貼り付けても追加できます。メモはこの端末に保存されます。</p>'
+    + '</div>';
+}
+function memoImageFromFile(file, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var max = 1000;
+      var scale = Math.min(1, max / Math.max(img.width, img.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      cb(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = function(){ cb(null); };
+    img.src = reader.result;
+  };
+  reader.onerror = function(){ cb(null); };
+  reader.readAsDataURL(file);
+}
+function bindMemoEditor(root, q){
+  var box = root.querySelector(".memo");
+  if(!box) return;
+  var ta = box.querySelector(".memo-text");
+  var grid = box.querySelector(".memo-imgs");
+  var status = box.querySelector(".memo-status");
+  var count = box.querySelector(".memo-count");
+  var fileInput = box.querySelector(".memo-file");
+  var memo = getMemo(q.id);
+  ta.value = memo.text;
+  var timer = null;
+  function persist(){
+    var ok = saveMemo(q.id, memo);
+    status.textContent = ok ? "保存しました" : "保存できませんでした（端末の容量不足の可能性があります）";
+  }
+  function renderImgs(){
+    grid.innerHTML = memo.images.map(function(src, i){
+      return '<div class="memo-thumb"><img src="'+src+'" alt="メモの画像" /><button type="button" class="memo-del" data-del="'+i+'" aria-label="画像を削除">×</button></div>';
+    }).join("");
+    count.textContent = "画像 " + memo.images.length + " / " + MEMO_MAX_IMGS + " 枚";
+    grid.querySelectorAll("[data-del]").forEach(function(b){
+      b.addEventListener("click", function(){
+        memo.images.splice(parseInt(b.getAttribute("data-del"), 10), 1);
+        persist(); renderImgs();
+      });
+    });
+  }
+  function addFiles(files){
+    var imgs = Array.prototype.filter.call(files || [], function(f){ return f && f.type && f.type.indexOf("image/") === 0; });
+    if(!imgs.length) return;
+    var room = MEMO_MAX_IMGS - memo.images.length;
+    if(room <= 0){ status.textContent = "画像は最大" + MEMO_MAX_IMGS + "枚までです"; return; }
+    imgs.slice(0, room).forEach(function(f){
+      memoImageFromFile(f, function(url){
+        if(url && memo.images.length < MEMO_MAX_IMGS){ memo.images.push(url); persist(); renderImgs(); }
+      });
+    });
+  }
+  ta.addEventListener("input", function(){
+    memo.text = ta.value;
+    if(timer) clearTimeout(timer);
+    timer = setTimeout(persist, 400);
+  });
+  ta.addEventListener("paste", function(e){
+    if(e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files);
+  });
+  fileInput.addEventListener("change", function(){ addFiles(fileInput.files); fileInput.value = ""; });
+  renderImgs();
+}
+/* ================= 解説マーカー（ハイライト。問題ごとに端末内へ保存： kt_highlights = {問題ID:[{s,e,c}]}。成績送信には含めない） =================
+   s/e は解説文（q.exp）の文字位置。色は y=黄・p=ピンク・b=水色 の3色。 */
+var HL_COLORS = [
+  {k:"y", name:"黄色"},
+  {k:"p", name:"ピンク"},
+  {k:"b", name:"水色"}
+];
+function loadHighlights(){ try{ return JSON.parse(lsGet("kt_highlights") || "{}"); }catch(e){ return {}; } }
+function getHighlights(id){
+  var a = loadHighlights()[id];
+  if(!Array.isArray(a)) return [];
+  return a.filter(function(h){
+    return h && typeof h.s === "number" && typeof h.e === "number" && h.s >= 0 && h.e > h.s
+      && HL_COLORS.some(function(c){ return c.k === h.c; });
+  }).map(function(h){ return {s:h.s, e:h.e, c:h.c}; })
+    .sort(function(x, y){ return x.s - y.s; });
+}
+function saveHighlights(id, list){
+  var all = loadHighlights();
+  if(!list.length){ delete all[id]; } else { all[id] = list; }
+  try{ localStorage.setItem("kt_highlights", JSON.stringify(all)); return true; }
+  catch(e){ return false; }
+}
+function hasExpText(q){ return !!(q.exp && q.exp.replace(/\s/g, "")); }
+function expHtmlWithHl(q, extra){
+  var text = q.exp;
+  var list = getHighlights(q.id);
+  if(extra && extra.e > extra.s){ list = list.concat([extra]); list.sort(function(x, y){ return x.s - y.s; }); }
+  var out = "", pos = 0;
+  list.forEach(function(h, i){
+    if(h.s < pos || h.e > text.length) return;
+    out += escapeHtml(text.slice(pos, h.s));
+    out += '<mark class="hl ' + h.c + '" data-hli="' + i + '">' + escapeHtml(text.slice(h.s, h.e)) + '</mark>';
+    pos = h.e;
+  });
+  out += escapeHtml(text.slice(pos));
+  return out;
+}
+function expBodyHtml(q){
+  if(hasExpText(q)) return '<span class="exp-text">' + expHtmlWithHl(q) + '</span>';
+  return "この問題の解説は収録されていません。";
+}
+function hlBarHtml(q){
+  if(!hasExpText(q)) return "";
+  var n = getHighlights(q.id).length;
+  var html = '<div class="hl-bar" role="group" aria-label="解説マーカー">'
+    + '<span class="hl-label">マーカー</span>';
+  if(n) html += '<button type="button" class="hl-clear">全消去（' + n + '）</button>';
+  html += '<span class="hl-hint">文字を長押しで選ぶと、上に色が出ます</span></div>';
+  return html;
+}
+var hlFloat = null, hlPending = null, hlBarTouchAt = 0, hlAppliedAt = 0;
+function applyHlColor(colorKey){
+  if(!hlPending || hlPending.mode !== "add") return;
+  if(Date.now() - hlAppliedAt < 600) return;
+  hlAppliedAt = Date.now();
+  var p = hlPending;
+  var list = getHighlights(p.q.id).filter(function(h){ return h.e <= p.start || h.s >= p.end; });
+  list.push({s:p.start, e:p.end, c:colorKey});
+  list.sort(function(a, b2){ return a.s - b2.s; });
+  saveHighlights(p.q.id, list);
+  hideHlFloat();
+  var sel = window.getSelection(); if(sel) sel.removeAllRanges();
+  refreshHl(p.container, p.q);
+}
+function applyHlDelete(){
+  if(!hlPending || hlPending.mode !== "del") return;
+  if(Date.now() - hlAppliedAt < 600) return;
+  hlAppliedAt = Date.now();
+  var p = hlPending;
+  var list = getHighlights(p.q.id);
+  list.splice(p.idx, 1);
+  saveHighlights(p.q.id, list);
+  hideHlFloat();
+  refreshHl(p.container, p.q);
+}
+function closeHlBar(){
+  hideHlFloat();
+  var sel = window.getSelection(); if(sel) sel.removeAllRanges();
+}
+function ensureHlFloat(){
+  if(hlFloat) return hlFloat;
+  var el = document.createElement("div");
+  el.className = "hl-float";
+  el.setAttribute("aria-hidden", "true");
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", "マーカーの色");
+  el.innerHTML = '<div class="hl-float-inner">'
+    + '<div class="hl-float-apply">'
+    + HL_COLORS.map(function(c){ return '<button type="button" class="hl-sw ' + c.k + '" data-hlapply="' + c.k + '" aria-label="' + c.name + 'でマーカーを引く"></button>'; }).join("")
+    + '<span class="hl-float-label">マーカーを引く</span></div>'
+    + '<button type="button" class="hl-float-del">このマーカーを消す</button>'
+    + '<button type="button" class="hl-float-close">閉じる</button>'
+    + '</div>';
+  document.body.appendChild(el);
+  /* バー上のタップでブラウザの選択が解除されても、選択時点で保存した範囲（hlPending）に適用する。
+     pointerdown で先に処理し、続く click の二重適用は hlAppliedAt で防ぐ */
+  el.addEventListener("pointerdown", function(){ hlBarTouchAt = Date.now(); });
+  el.addEventListener("touchstart", function(){ hlBarTouchAt = Date.now(); }, {passive:true});
+  el.querySelectorAll("[data-hlapply]").forEach(function(b){
+    b.addEventListener("pointerdown", function(e){ e.preventDefault(); hlBarTouchAt = Date.now(); applyHlColor(b.getAttribute("data-hlapply")); });
+    b.addEventListener("click", function(){ applyHlColor(b.getAttribute("data-hlapply")); });
+  });
+  var delBtn = el.querySelector(".hl-float-del");
+  delBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); hlBarTouchAt = Date.now(); applyHlDelete(); });
+  delBtn.addEventListener("click", function(){ applyHlDelete(); });
+  var closeBtn = el.querySelector(".hl-float-close");
+  closeBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); hlBarTouchAt = Date.now(); closeHlBar(); });
+  closeBtn.addEventListener("click", function(){ closeHlBar(); });
+  /* 削除モードのバーは、バー外をタップしたら閉じる（追加モードは選択解除に連動して閉じる） */
+  document.addEventListener("mousedown", function(e){ if(hlFloat && hlPending && hlPending.mode === "del" && !hlFloat.contains(e.target)) hideHlFloat(); });
+  document.addEventListener("touchstart", function(e){ if(hlFloat && hlPending && hlPending.mode === "del" && !hlFloat.contains(e.target)) hideHlFloat(); }, {passive:true});
+  hlFloat = el;
+  return el;
+}
+function showHlFloat(mode){
+  var el = ensureHlFloat();
+  el.querySelector(".hl-float-apply").style.display = mode === "add" ? "flex" : "none";
+  el.querySelector(".hl-float-del").style.display = mode === "del" ? "block" : "none";
+  el.classList.add("show");
+  el.setAttribute("aria-hidden", "false");
+  document.body.classList.add("hl-bar-open");
+}
+function hideHlFloat(){
+  if(hlFloat){ hlFloat.classList.remove("show"); hlFloat.setAttribute("aria-hidden", "true"); }
+  document.body.classList.remove("hl-bar-open");
+  hlPending = null;
+}
+function refreshHl(container, q){
+  var span = container.querySelector(".exp-text");
+  if(span) span.innerHTML = expHtmlWithHl(q);
+  var bar = container.querySelector(".hl-bar");
+  if(bar){
+    var tmp = document.createElement("div");
+    tmp.innerHTML = hlBarHtml(q);
+    if(tmp.firstChild){ bar.parentNode.replaceChild(tmp.firstChild, bar); bindHlBar(container, q); }
+  }
+}
+function bindHlBar(container, q){
+  var bar = container.querySelector(".hl-bar");
+  if(!bar) return;
+  var clear = bar.querySelector(".hl-clear");
+  if(clear) clear.addEventListener("click", function(){
+    saveHighlights(q.id, []);
+    refreshHl(container, q);
+    showToast("この問題のマーカーをすべて消しました");
+  });
+}
+function hlSelOffsets(span){
+  var sel = window.getSelection();
+  if(!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  var r = sel.getRangeAt(0);
+  if(!span.contains(r.startContainer) || !span.contains(r.endContainer)) return null;
+  var pre = document.createRange();
+  pre.selectNodeContents(span);
+  pre.setEnd(r.startContainer, r.startOffset);
+  var start = pre.toString().length;
+  var len = r.toString().length;
+  if(!len) return null;
+  return {start:start, end:start + len};
+}
+/* ---- 範囲選択方式：OS標準のテキスト選択に追随し、選択中だけ画面上部に固定バーを出す ----
+   標準の選択メニュー（コピー等）は選択範囲の近くに出て、画面下部にはブラウザの検索チップ等も出るため、バーは上部固定にして重なりを避ける。
+   範囲の開始・終了オフセットは選択時点で hlPending に保存し、バーのタップで選択が解除されても適用できる */
+var hlBindings = [];
+var hlSelTimer = null;
+function updateHlFloatFromSelection(){
+  var sel = window.getSelection();
+  if(!sel || sel.rangeCount === 0 || sel.isCollapsed){
+    if(Date.now() - hlBarTouchAt < 600) return;
+    if(hlPending && hlPending.mode === "add") hideHlFloat();
+    return;
+  }
+  var node = sel.anchorNode;
+  var el = node ? (node.nodeType === 3 ? node.parentElement : node) : null;
+  var span = (el && el.closest) ? el.closest(".exp-text") : null;
+  if(!span){
+    if(hlPending && hlPending.mode === "add") hideHlFloat();
+    return;
+  }
+  var binding = null;
+  for(var i = hlBindings.length - 1; i >= 0; i--){
+    if(!hlBindings[i].span.isConnected){ hlBindings.splice(i, 1); continue; }
+    if(hlBindings[i].span === span) binding = hlBindings[i];
+  }
+  if(!binding) return;
+  var offs = hlSelOffsets(span);
+  if(!offs) return;
+  hlPending = {mode:"add", container:binding.container, q:binding.q, start:offs.start, end:offs.end};
+  showHlFloat("add");
+}
+document.addEventListener("selectionchange", function(){
+  if(hlSelTimer) clearTimeout(hlSelTimer);
+  hlSelTimer = setTimeout(updateHlFloatFromSelection, 120);
+});
+function bindHighlighting(container, q){
+  if(!container || !hasExpText(q)) return;
+  var span = container.querySelector(".exp-text");
+  if(!span) return;
+  bindHlBar(container, q);
+  hlBindings.push({span:span, container:container, q:q});
+  if(span.getAttribute("data-hlbound")) return;
+  span.setAttribute("data-hlbound", "1");
+  /* 範囲選択（長押し／ドラッグ）が確定したら、画面上部に色バーを出す */
+  span.addEventListener("mouseup", function(){ setTimeout(updateHlFloatFromSelection, 30); });
+  span.addEventListener("touchend", function(){ setTimeout(updateHlFloatFromSelection, 150); });
+  span.addEventListener("click", function(e){
+    var t = e.target;
+    if(t && t.tagName === "MARK" && t.classList.contains("hl")){
+      var sel = window.getSelection();
+      if(sel && !sel.isCollapsed) return;
+      var idx = parseInt(t.getAttribute("data-hli"), 10);
+      if(isNaN(idx)) return;
+      hlPending = {mode:"del", container:container, q:q, idx:idx};
+      showHlFloat("del");
+    }
+  });
+}
+
+function answerPanelHtml(q){
+  var imgHtml = "";
+  if(q.images && q.images.length){
+    imgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  var explImgHtml = "";
+  if(q.expl_images && q.expl_images.length){
+    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  return '<p class="rans">正解：'+answerLabel(q)+'</p>'
+    + hlBarHtml(q)
+    + '<p class="rbody"><b>解説</b>　'+expBodyHtml(q)+'</p>'
+    + explImgHtml + imgHtml + memoEditorHtml();
+}
+function bindAnswerToggle(item, q){
+  var panel = item.querySelector(".review-answer");
+  var btn = item.querySelector('[data-act="answer"]');
+  if(!panel || !btn) return;
+  btn.addEventListener("click", function(){
+    if(panel.classList.contains("show")){
+      panel.classList.remove("show"); panel.innerHTML = ""; btn.textContent = "答え・解説を見る";
+      return;
+    }
+    panel.innerHTML = answerPanelHtml(q);
+    bindMemoEditor(panel, q);
+    bindHighlighting(panel, q);
+    panel.classList.add("show");
+    btn.textContent = "答え・解説を閉じる";
+  });
+}
+
+/* ================= 開閉式（アコーディオン）の状態：初期状態は閉じた状態 ================= */
+var reviewAccordionOpen = false;
+var memoAccordionOpen = false;
+function bindAccordionToggle(headId, bodyId, getOpen, setOpen){
+  var head = document.getElementById(headId);
+  var body = document.getElementById(bodyId);
+  if(!head || !body) return;
+  head.addEventListener("click", function(){
+    var next = !getOpen();
+    setOpen(next);
+    body.hidden = !next;
+    head.setAttribute("aria-expanded", next ? "true" : "false");
+    var label = head.querySelector(".acc-toggle-label");
+    if(label) label.textContent = next ? "閉じる" : "開く";
+    var chev = head.querySelector(".acc-chevron");
+    if(chev) chev.textContent = next ? "▲" : "▼";
+  });
+}
+function accordionHeadHtml(id, bodyId, title, count, isOpen){
+  return '<button type="button" class="acc-head" id="'+id+'" aria-expanded="'+(isOpen?"true":"false")+'" aria-controls="'+bodyId+'">'
+    + '<span class="acc-title">'+title+'（'+count+'問）</span>'
+    + '<span class="acc-toggle"><span class="acc-toggle-label">'+(isOpen?"閉じる":"開く")+'</span><span class="acc-chevron" aria-hidden="true">'+(isOpen?"▲":"▼")+'</span></span>'
+    + '</button>';
+}
+
+/* ================= 解き方セクションの開閉式（初期状態は閉じた状態） ================= */
+function initModeAccordions(){
+  document.querySelectorAll(".mode-head").forEach(function(head){
+    var body = document.getElementById(head.getAttribute("aria-controls"));
+    if(!body) return;
+    head.addEventListener("click", function(){
+      var next = body.hidden;
+      body.hidden = !next;
+      head.setAttribute("aria-expanded", next ? "true" : "false");
+      var label = head.querySelector(".acc-toggle-label");
+      if(label) label.textContent = next ? "閉じる" : "開く";
+      var chev = head.querySelector(".acc-chevron");
+      if(chev) chev.textContent = next ? "▲" : "▼";
+    });
+  });
+}
+
+/* ================= メモを書いた問題一覧（ホーム） ================= */
+function renderMemoList(){
+  var wrap = document.getElementById("memoWrap");
+  if(!wrap) return;
+  var list = memoQuestions();
+  if(!list.length){ wrap.innerHTML = ""; return; }
+  var isOpen = memoAccordionOpen;
+  var html = '<div class="acc-wrap">'
+    + accordionHeadHtml("btnToggleMemo", "memoAccBody", "メモを書いた問題", list.length, isOpen)
+    + '<div class="acc-body" id="memoAccBody"'+(isOpen?"":" hidden")+'>'
+    + '<ul class="review-list">';
+  list.forEach(function(q){
+    var stem = q.q.length > 60 ? q.q.slice(0,60) + "…" : q.q;
+    html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+      + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span><span class="tag memo-tag">メモあり</span>'+seenTagHtml(q)+'</div>'
+      + '<p class="rq">'+escapeHtml(stem)+'</p>'
+      + '<div class="review-actions">'
+      + '<button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button>'
+      + '</div>'
+      + '<div class="review-answer"></div>'
+      + '</li>';
+  });
+  html += '</ul></div></div>';
+  wrap.innerHTML = html;
+  bindAccordionToggle("btnToggleMemo", "memoAccBody", function(){ return memoAccordionOpen; }, function(v){ memoAccordionOpen = v; });
+  wrap.querySelectorAll(".review-item").forEach(function(item){
+    var qid = item.getAttribute("data-qid");
+    var q = QUESTIONS.filter(function(x){ return x.id === qid; })[0];
+    if(q) bindAnswerToggle(item, q);
+  });
+}
+
+/* ================= 見直し一覧（ホーム） ================= */
+function buildReview(){
+  renderMemoList();
+  var wrap = document.getElementById("reviewWrap");
+  if(!wrap) return;
+  var list = flaggedQuestions();
+  var isOpen = reviewAccordionOpen;
+  if(!list.length){
+    wrap.innerHTML = '<div class="acc-wrap">'
+      + accordionHeadHtml("btnToggleReview", "reviewAccBody", "自信なしの問題", 0, isOpen)
+      + '<div class="acc-body" id="reviewAccBody"'+(isOpen?"":" hidden")+'>'
+      + '<div class="empty">まだチェックした問題がありません。問題を解いている画面で「自信なしとしてチェック」を押すと、ここに集まります。</div>'
+      + '</div></div>';
+    bindAccordionToggle("btnToggleReview", "reviewAccBody", function(){ return reviewAccordionOpen; }, function(v){ reviewAccordionOpen = v; });
+    return;
+  }
+  var html = '<div class="acc-wrap">'
+    + accordionHeadHtml("btnToggleReview", "reviewAccBody", "自信なしの問題", list.length, isOpen)
+    + '<div class="acc-body" id="reviewAccBody"'+(isOpen?"":" hidden")+'>'
+    + '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn" id="btnReviewAll">チェックした問題をまとめて解く（'+list.length+'問）</button></div>'
+    + '<ul class="review-list">';
+  list.forEach(function(q){
+    var stem = q.q.length > 60 ? q.q.slice(0,60) + "…" : q.q;
+    html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+      + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'+seenTagHtml(q)+(hasMemo(q.id) ? '<span class="tag memo-tag">メモあり</span>' : '')+'</div>'
+      + '<p class="rq">'+escapeHtml(stem)+'</p>'
+      + '<div class="review-actions">'
+      + '<button type="button" class="btn" data-act="retry">解き直す</button>'
+      + '<button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button>'
+      + '<button type="button" class="btn ghost" data-act="unflag">チェックを外す</button>'
+      + '</div>'
+      + '<div class="review-answer"></div>'
+      + '</li>';
+  });
+  html += '</ul></div></div>';
+  wrap.innerHTML = html;
+  bindAccordionToggle("btnToggleReview", "reviewAccBody", function(){ return reviewAccordionOpen; }, function(v){ reviewAccordionOpen = v; });
+  document.getElementById("btnReviewAll").addEventListener("click", function(){
+    startQuiz(flaggedQuestions(), "見直し（チェックした問題）", {kind:"review", noShuffle:true});
+  });
+  wrap.querySelectorAll(".review-item").forEach(function(item){
+    var qid = item.getAttribute("data-qid");
+    var q = QUESTIONS.filter(function(x){ return x.id === qid; })[0];
+    if(!q) return;
+    item.querySelector('[data-act="retry"]').addEventListener("click", function(){
+      startQuiz([q], "見直し：" + q.section + " 問" + q.qnum, {kind:"review", noShuffle:true});
+    });
+    item.querySelector('[data-act="unflag"]').addEventListener("click", function(){
+      if(isFlagged(q.id)) toggleFlag(q.id);
+      buildReview();
+    });
+    bindAnswerToggle(item, q);
+  });
+}
+
+/* ================= 間違えた問題だけ（ホーム） ================= */
+function buildWrong(){
+  var wrap = document.getElementById("wrongWrap");
+  if(!wrap) return;
+  var all = wrongQuestions(null);
+  if(!all.length){
+    wrap.innerHTML = '<div class="empty" style="margin-top:12px">まだ間違えた問題はありません。問題を解いて間違えると、その問題がここに集まります。</div>';
+    return;
+  }
+  var html = '<p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--ink)">間違えた問題：全'+all.length+'問（科目を選ぶとランダム順に出題します）</p>'
+    + '<div class="grid subjects" style="margin-top:12px">'
+    + '<button type="button" class="pick wide" data-wrong-subject="" style="grid-column:1 / -1"><span class="t" style="font-size:15px">全科目</span><span class="m">全'+all.length+'問</span></button>';
+  SUBJECTS.forEach(function(s){
+    var n = wrongQuestions(s).length;
+    html += '<button type="button" class="pick" data-wrong-subject="'+escapeHtml(s)+'"'+(n ? '' : ' disabled')+'><span class="t" style="font-size:14.5px">'+escapeHtml(s)+'</span><span class="m">'+(n ? (n+'問') : '間違いなし')+'</span></button>';
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll("[data-wrong-subject]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var s = b.getAttribute("data-wrong-subject") || null;
+      var list = wrongQuestions(s);
+      if(!list.length) return;
+      startQuiz(list, "間違えた問題だけ（"+(s || "全科目")+"）", {kind:"wrong", subject:s});
+    });
+  });
+}
+
+/* ================= 勉強時間の記録（端末内の localStorage: kt_study に保存） =================
+   total: 累計秒 / days: {"YYYY-MM-DD": 秒}
+   praised: 称賛を表示済みの節目（時間）の配列。一度表示した節目は再表示しない */
+var STUDY_MILESTONE_MSGS = [
+  {emoji:"🎉", msg:"コツコツ積み上げた時間は、ちゃんと力になっています。この調子で進もう！"},
+  {emoji:"🐾", msg:"動物たちも応援しています。次の10時間も一緒にがんばろう！"},
+  {emoji:"🌟", msg:"その努力は、試験当日にきっと味方してくれます。"},
+  {emoji:"🔥", msg:"集中力の積み重ねがすごい！ 休憩も大事にしながら進もう。"},
+  {emoji:"🏅", msg:"国試合格へ、着実に一歩ずつ近づいています！"}
+];
+function loadStudy(){
+  var d = { total:0, days:{}, praised:[] };
+  try{
+    var raw = JSON.parse(lsGet("kt_study") || "null");
+    if(raw){
+      if(typeof raw.total === "number") d.total = raw.total;
+      if(raw.days && typeof raw.days === "object") d.days = raw.days;
+      if(Array.isArray(raw.praised)) d.praised = raw.praised;
+    }
+  }catch(e){}
+  return d;
+}
+function saveStudy(d){ lsSet("kt_study", JSON.stringify(d)); }
+function studyTodayKey(){
+  var n = new Date();
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return n.getFullYear() + "-" + p(n.getMonth()+1) + "-" + p(n.getDate());
+}
+function studyTodaySec(d){ return d.days[studyTodayKey()] || 0; }
+function studyTotalSec(d){ return d.total; }
+function fmtStudyDuration(sec){
+  sec = Math.max(0, Math.floor(sec));
+  var h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60);
+  if(h > 0) return h + "時間" + (m > 0 ? m + "分" : "");
+  if(m > 0) return m + "分";
+  return sec + "秒";
+}
+/* 送信用の累計表記（例：「12時間34分」。秒は切り捨て、1時間未満は「34分」） */
+function fmtStudyDurationForReport(sec){
+  sec = Math.max(0, Math.floor(sec || 0));
+  var h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60);
+  if(h > 0) return h + "時間" + m + "分";
+  return m + "分";
+}
+function addStudySeconds(sec){
+  if(!sec || sec <= 0) return;
+  var d = loadStudy();
+  d.total += sec;
+  var k = studyTodayKey();
+  d.days[k] = (d.days[k] || 0) + sec;
+  saveStudy(d);
+}
+function checkStudyMilestone(){
+  var d = loadStudy();
+  var reached = Math.floor(d.total / 36000) * 10;
+  if(reached >= 10 && d.praised.indexOf(reached) < 0){
+    for(var h = 10; h <= reached; h += 10){ if(d.praised.indexOf(h) < 0) d.praised.push(h); }
+    saveStudy(d);
+    showStudyCelebration(reached);
+  }
+}
+function showStudyCelebration(hours){
+  var ov = document.getElementById("studyCelebration");
+  if(!ov) return;
+  var m = STUDY_MILESTONE_MSGS[(hours/10 - 1) % STUDY_MILESTONE_MSGS.length];
+  document.getElementById("scEmoji").textContent = m.emoji;
+  document.getElementById("scTitle").textContent = "累計" + hours + "時間達成！";
+  document.getElementById("scMsg").textContent = m.msg;
+  document.getElementById("scSub").textContent = "勉強時間の累計が" + hours + "時間を超えました。よくがんばったね！";
+  ov.classList.add("show");
+}
+function updateStudyDisplay(){
+  var d = loadStudy();
+  var tEl = document.getElementById("studyToday");
+  var totEl = document.getElementById("studyTotal");
+  if(tEl) tEl.textContent = fmtStudyDuration(studyTodaySec(d));
+  if(totEl) totEl.textContent = fmtStudyDuration(studyTotalSec(d));
+}
+/* 演習セッションの経過時間を累計へ反映する（開始時刻を進めるので、再開しても二重に数えない） */
+function checkpointSessionTime(){
+  if(!session || !session.startedAt) return;
+  var elapsed = Math.floor((Date.now() - session.startedAt)/1000);
+  session.startedAt = Date.now();
+  if(elapsed >= 5) addStudySeconds(elapsed);
+}
+function initStudy(){
+  /* 旧バージョンで手動タイマーが計測中のまま残っていた場合、その経過分を累計へ引き継いでからタイマー状態を消す（記録済みの累計は消さない） */
+  try{
+    var rawStudy = JSON.parse(lsGet("kt_study") || "null");
+    if(rawStudy && typeof rawStudy.timerStart === "number"){
+      var leftover = Math.floor((Date.now() - rawStudy.timerStart)/1000);
+      delete rawStudy.timerStart;
+      lsSet("kt_study", JSON.stringify(rawStudy));
+      if(leftover > 0) addStudySeconds(leftover);
+    }
+  }catch(e){}
+  var close = document.getElementById("btnStudyCelebrationClose");
+  if(close) close.addEventListener("click", function(){ document.getElementById("studyCelebration").classList.remove("show"); });
+  updateStudyDisplay();
+}
+
+/* ================= 画面切り替え ================= */
+function showView(name){
+  ["home","quiz","stats"].forEach(function(v){
+    document.getElementById("view-"+v).classList.toggle("active", v===name);
+    var tab = document.getElementById("tab-"+v);
+    if(tab) tab.setAttribute("aria-selected", v===name ? "true":"false");
+  });
+  if(name==="home"){ if(typeof renderSrsBanner === "function") renderSrsBanner(); if(typeof buildReview === "function") buildReview(); if(typeof buildWrong === "function") buildWrong(); if(typeof updateStudyDisplay === "function") updateStudyDisplay(); if(typeof renderResumeBanner === "function") renderResumeBanner(); if(typeof updateFilterNote === "function") updateFilterNote(); }
+  window.scrollTo({top:0});
+}
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click", function(){
+    if(t.disabled) return;
+    var target = t.getAttribute("data-view");
+    if(target !== "quiz" && typeof flushInterrupted === "function"){ flushInterrupted(); if(typeof saveProgress === "function") saveProgress(); }
+    showView(target);
+    if(target==="stats") renderStats();
+  });
+});
+
+/* ================= ホーム描画 ================= */
+function countBy(fn){ var n=0; QUESTIONS.forEach(function(q){ if(fn(q)) n++; }); return n; }
+function shuffle(a){ var x=a.slice(); for(var i=x.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=x[i]; x[i]=x[j]; x[j]=t; } return x; }
+
+/* セクション別：まず年度を選び、次にその年度のセクションを選ぶ2段階 */
+function renderSectionStep(year){
+  var sg = document.getElementById("sectionGrid"); sg.innerHTML="";
+  if(!year){
+    YEARS.forEach(function(y){
+      var n = countBy(function(q){return q.year===y;});
+      var b = document.createElement("button"); b.className="pick"; b.type="button";
+      b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+n+'問</span>';
+      b.addEventListener("click", function(){ renderSectionStep(y); });
+      sg.appendChild(b);
+    });
+    return;
+  }
+  var back = document.createElement("button"); back.className="pick wide"; back.type="button";
+  back.style.gridColumn = "1 / -1";
+  back.innerHTML = '<span class="t" style="font-size:14.5px">← 年度を選び直す</span><span class="m">'+year+'を選択中</span>';
+  back.addEventListener("click", function(){ renderSectionStep(null); });
+  sg.appendChild(back);
+  ["必須","A","B","C","D"].forEach(function(sec){
+    var list = QUESTIONS.filter(function(q){return q.year===year && q.section===sec;}).slice().sort(function(a,b){return a.qnum-b.qnum;});
+    if(!list.length) return;
+    var secName = sec==="必須" ? "必須問題" : (sec+"問題");
+    var b = document.createElement("button"); b.className="pick"; b.type="button";
+    b.innerHTML = '<span class="t">'+secName+'</span><span class="m">全'+list.length+'問</span>';
+    b.addEventListener("click", function(){ startQuiz(list, "セクション別（"+year+"・"+secName+"）", {kind:"section", year:year, section:sec, noShuffle:true}); });
+    sg.appendChild(b);
+  });
+}
+
+function buildHome(){
+  var yg = document.getElementById("yearGrid"); yg.innerHTML="";
+  YEARS.forEach(function(y){
+    var n = countBy(function(q){return q.year===y;});
+    var b = document.createElement("button"); b.className="pick"; b.type="button";
+    b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+n+'問</span>';
+    b.addEventListener("click", function(){ startQuiz(QUESTIONS.filter(function(q){return q.year===y;}), y+"（年度別）", {kind:"year", year:y, noShuffle:true}); });
+    yg.appendChild(b);
+  });
+  renderSectionStep(null);
+  function subjectGrid(elId, limit, label){
+    var el = document.getElementById(elId); el.innerHTML="";
+    SUBJECTS.forEach(function(s){
+      var all = QUESTIONS.filter(function(q){return q.subject===s;});
+      var b = document.createElement("button"); b.className="pick"; b.type="button";
+      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(limit? ("ランダム"+Math.min(limit,all.length)+"問") : ("全"+all.length+"問"))+'</span>';
+      b.addEventListener("click", function(){
+        if(limit){ startQuiz(all, s+"（"+label+"）", {kind:"random", sample:limit}); }
+        else { startQuiz(all, s+"（"+label+"）"); }
+      });
+      el.appendChild(b);
+    });
+  }
+  subjectGrid("subjectGrid", 0, "教科別");
+  subjectGrid("subjectRandomGrid", 5, "科目別ランダム");
+
+  document.getElementById("btnRandomAll").addEventListener("click", function(){
+    startQuiz(QUESTIONS, "全年度ランダム", {kind:"random", sample:10});
+  });
+
+  var THEME_ORDER = {"公衆衛生学":["食中毒・食品衛生","乳肉卵の衛生・食肉検査","人獣共通感染症","家畜伝染病・防疫","疫学・統計","環境衛生","法規","家畜衛生・飼養管理","実験動物学","動物愛護・福祉","公衆衛生行政・総論","獣医療倫理・獣医師の責務","その他"],"微生物学":["細菌学総論","グラム陽性菌","グラム陰性菌","抗酸菌・スピロヘータ等","ウイルス学総論","DNAウイルス","RNAウイルス","真菌","線虫","吸虫","条虫","原虫","節足動物","免疫学","プリオン・その他病原体","その他"],"生理学":["細胞・膜生理","血液・体液","循環器生理","呼吸生理","消化・吸収生理","泌尿器生理","内分泌生理","生殖生理","神経生理","筋生理","感覚生理","代謝・生化学","体温調節・エネルギー代謝","その他"],"病理学":["細胞障害・適応・壊死","循環障害","炎症","免疫病理","腫瘍総論","代謝障害","先天異常・遺伝性疾患","消化器の病理","肝胆膵の病理","呼吸器の病理","循環器の病理","泌尿器の病理","生殖器の病理","神経系の病理","血液・造血器の病理","運動器の病理","皮膚・感覚器の病理","その他"],"内科学":["循環器疾患","呼吸器疾患","消化器疾患","肝胆膵疾患","泌尿器疾患","内分泌・代謝疾患","神経疾患","血液・免疫疾患","感染症","腫瘍","皮膚疾患","眼科疾患","口腔・歯科疾患","運動器疾患","中毒","臨床検査・画像診断","輸液・救急・栄養管理","その他"],"外科学":["外科総論","麻酔・周術期管理","軟部外科：消化器","軟部外科：泌尿生殖器","軟部外科：呼吸器・胸部","整形外科","神経外科","頭頸部・口腔外科","眼科外科","皮膚外科・腫瘍外科","繁殖学","産業動物の外科","馬の外科","その他"],"薬理毒性学":["薬理総論・薬物動態","自律神経作用薬","全身麻酔薬・局所麻酔薬","鎮痛薬・鎮静薬","中枢神経作用薬","循環器作用薬","血液に作用する薬","呼吸器作用薬","消化器作用薬","利尿薬・泌尿器作用薬","内分泌・代謝作用薬","抗炎症薬","抗菌薬","抗真菌薬・抗ウイルス薬","抗寄生虫薬","抗腫瘍薬","消毒薬","免疫抑制薬・免疫調整薬","毒性学・中毒","その他"],"解剖組織":["骨学","関節・靭帯","筋学","内臓学：消化器","内臓学：呼吸器","内臓学：泌尿生殖器","脈管学（心臓・血管・リンパ）","神経解剖学（中枢）","神経解剖学（末梢・自律）","感覚器","内分泌器官・皮膚","発生学","その他"]};
+  var bySubject = {};
+  QUESTIONS.forEach(function(q){ (bySubject[q.subject]=bySubject[q.subject]||[]).push(q); });
+  var tl = document.getElementById("themeList");
+  function themeOf(q){ return q.theme || "その他"; }
+  function renderThemeSubjects(){
+    tl.innerHTML = "";
+    SUBJECTS.forEach(function(subj){
+      var list = bySubject[subj] || [];
+      if(!list.length) return;
+      var tset = {};
+      list.forEach(function(q){ tset[themeOf(q)] = 1; });
+      var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
+      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">全' + list.length + '問</span>';
+      b.addEventListener("click", function(){ renderThemeList(subj); });
+      tl.appendChild(b);
+    });
+  }
+  function renderThemeList(subj){
+    tl.innerHTML = "";
+    var back = document.createElement("button"); back.className = "theme-row"; back.type = "button";
+    back.innerHTML = '<span><span class="tt">&larr; 科目を選び直す</span><br /><span class="tm">科目の一覧に戻ります</span></span>';
+    back.addEventListener("click", function(){ renderThemeSubjects(); });
+    tl.appendChild(back);
+    var groups = {};
+    (bySubject[subj] || []).forEach(function(q){ var t = themeOf(q); (groups[t] = groups[t] || []).push(q); });
+    var order = THEME_ORDER[subj] || [];
+    var names = Object.keys(groups).sort(function(a, b){
+      var ia = order.indexOf(a); if(ia < 0) ia = 9999;
+      var ib = order.indexOf(b); if(ib < 0) ib = 9999;
+      return ia - ib;
+    });
+    names.forEach(function(t){
+      var list = groups[t];
+      var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
+      var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
+      var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
+      b.innerHTML = '<span><span class="tt">' + t + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
+      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t); });
+      tl.appendChild(b);
+    });
+  }
+  renderThemeSubjects();
+  buildWrong();
+  buildReview();
+  renderSrsBanner();
+}
+
+/* ================= 演習 ================= */
+function startQuiz(list, label, meta){
+  if(!list.length) return;
+  if(typeof flushInterrupted === "function") flushInterrupted();
+  var f = currentFilter();
+  var pool = list.slice();
+  var suffix = "";
+  if(f !== "all" && pool.length > 1 && !(meta && meta.kind === "srs")){
+    pool = applySeenFilter(pool);
+    /* 連問ブロックがフィルターで割れないよう、相方がこの範囲にあれば一緒に含める */
+    if(pool.length) pool = completeBlocks(pool, list);
+    suffix = f === "seen" ? "（解いたことのある問題だけ）" : "（解いたことのない問題だけ）";
+    if(!pool.length){
+      showToast("「" + (f === "seen" ? "解いたことのある問題だけ" : "解いたことのない問題だけ") + "」に当てはまる問題が、この範囲にはありません。ホームの絞り込みを「すべて」に変えるか、別の範囲を選んでください。");
+      return;
+    }
+  }
+  /* 連問はブロック単位で並べる（ランダム系でもブロック内は問番号順に連番で出る） */
+  var ordered = orderWithBlocks(pool, meta);
+  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[] };
+  streak = 0; maxStreak = 0; soundEnabled = true;
+  var tab = document.getElementById("tab-quiz");
+  tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
+  showView("quiz");
+  renderQuestion();
+}
+function currentQ(){ return QUESTIONS.filter(function(q){return q.id===session.queue[session.idx];})[0]; }
+
+function renderQuestion(){
+  var q = currentQ();
+  session.locked = false;
+  session.picked = [];
+  document.getElementById("quizLabel").textContent = session.label + (session.filterSuffix || "");
+  document.getElementById("quizCount").textContent = (session.idx+1) + " / " + session.queue.length + " 問";
+  document.getElementById("progressBar").style.width = Math.round((session.idx)/session.queue.length*100) + "%";
+  var nums = ["1","2","3","4","5"];
+  var multi = isMulti(q);
+  var need = answerIdxs(q).length;
+  var imgHtml = "";
+  if(q.images && q.images.length){
+    imgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  var html = '<div class="streak-bar" id="streakBar" aria-live="polite" aria-label="'+(streak > 0 ? ("現在 " + streak + "問連続正解中") : "連続正解カウンター")+'">' + streakPillHtml() + soundBtnHtml() + '</div>'
+    + '<div class="qmeta"><span class="tag year">'+q.year+'</span><span class="tag">'+q.subject+'</span><span class="tag theme">'+q.section+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+seenTagHtml(q)+srsTagHtml(q)+'</div>'
+    + '<div class="flag-row">' + flagBtnHtml(q) + '</div>'
+    + '<p class="qtext">'+escapeHtml(q.q)+'</p>' + imgHtml
+    + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
+    + '<div class="choices" role="group" aria-label="選択肢">';
+  q.choices.forEach(function(c,i){
+    html += '<button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span>'+escapeHtml(c)+'</span></button>';
+  });
+  html += '</div>'
+    + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
+    + '<div class="explain" id="explainBox"></div><div id="memoSlot"></div>'
+    + '<div class="quiz-nav"><button type="button" class="btn secondary" id="btnQuit">中断して戻る</button><span id="nextSlot"></span></div>';
+  document.getElementById("quizBody").innerHTML = html;
+  bindSoundBtn();
+  bindFlagBtn(q);
+  if(multi){
+    var confirmBtn = document.getElementById("btnConfirm");
+    var hint = document.getElementById("multiHint");
+    var refreshMulti = function(){
+      saveProgress();
+      var n = session.picked.length;
+      hint.textContent = n + " / " + need + " 選択中" + (n < need ? "（あと" + (need - n) + "つ選んでください）" : (n > need ? "（選びすぎです。タップで外せます）" : ""));
+      confirmBtn.disabled = (n !== need);
+    };
+    document.querySelectorAll(".choice").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        if(session.locked) return;
+        var i = parseInt(btn.getAttribute("data-i"),10);
+        var pos = session.picked.indexOf(i);
+        if(pos >= 0){
+          session.picked.splice(pos,1);
+          btn.classList.remove("selected");
+          btn.setAttribute("aria-pressed","false");
+        } else {
+          if(session.picked.length >= need){
+            hint.textContent = need + "つまでしか選べません。外したい選択肢をもう一度タップしてください。";
+            return;
+          }
+          session.picked.push(i);
+          btn.classList.add("selected");
+          btn.setAttribute("aria-pressed","true");
+        }
+        refreshMulti();
+      });
+    });
+    confirmBtn.addEventListener("click", function(){
+      if(session.picked.length !== need) return;
+      answer(session.picked.slice());
+    });
+    refreshMulti();
+  } else {
+    document.querySelectorAll(".choice").forEach(function(btn){
+      btn.addEventListener("click", function(){ answer(parseInt(btn.getAttribute("data-i"),10)); });
+    });
+  }
+  document.getElementById("btnQuit").addEventListener("click", function(){
+    var isSrs = !!(session && session.meta && session.meta.kind === "srs");
+    flushInterrupted();
+    if(isSrs){
+      session = null;
+      var qtab = document.getElementById("tab-quiz");
+      if(qtab){ qtab.disabled = true; qtab.style.opacity = ".45"; }
+    } else {
+      saveProgress();
+    }
+    showView("home");
+  });
+  saveProgress();
+}
+
+function answer(picked){
+  if(session.locked) return;
+  session.locked = true;
+  var q = currentQ();
+  var pickedArr = Array.isArray(picked) ? picked.slice() : [picked];
+  var multi = isMulti(q);
+  var correct = multi ? isExactMatch(pickedArr, q) : (answerIdxs(q).indexOf(pickedArr[0]) >= 0);
+  var partial = false;
+  if(multi && !correct){
+    partial = pickedArr.some(function(i){ return answerIdxs(q).indexOf(i) >= 0; })
+      && pickedArr.length === answerIdxs(q).length;
+  }
+  answerLog.unshift({ qId:q.id, correct:correct, subject:q.subject, year:q.year, theme:(q.section+" 問"+q.qnum), picked:(multi ? pickedArr : pickedArr[0]), at:new Date() });
+  recordCumStats(q, correct);
+  recordSeen(q.id);
+  updateWrong(q.id, correct);
+  var srsInfo = srsOnAnswer(q.id, correct);
+  session.answers.push({ subject:q.subject, correct:correct });
+  session.lastAnswer = { picked:pickedArr, correct:correct };
+  if(correct){
+    streak++;
+    if(streak > maxStreak) maxStreak = streak;
+    var milestone = milestoneForStreak(streak);
+    if(milestone && soundEnabled) playAnimalSound(audioCtxRef, milestone.kind);
+  } else {
+    streak = 0;
+  }
+  updateStreakPill();
+  var confirmBtn = document.getElementById("btnConfirm");
+  if(confirmBtn) confirmBtn.disabled = true;
+  document.querySelectorAll(".choice").forEach(function(btn, i){
+    btn.disabled = true;
+    btn.classList.remove("selected");
+    var isAns = answerIdxs(q).indexOf(i) >= 0;
+    var wasPicked = pickedArr.indexOf(i) >= 0;
+    if(isAns && wasPicked) btn.classList.add("correct");
+    else if(isAns) btn.classList.add("picked-correct");
+    else if(wasPicked) btn.classList.add("wrong");
+    else btn.classList.add("dim");
+  });
+  var box = document.getElementById("explainBox");
+  box.className = "explain show " + (correct ? "ok":"ng");
+  var expImgHtml = "";
+  if(q.images && q.images.length){
+    expImgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  var explImgHtml = "";
+  if(q.expl_images && q.expl_images.length){
+    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  box.innerHTML = '<p class="verdict">'+(correct ? "○ 正解です" : "× 不正解")+'</p>'
+    + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は'+answerIdxs(q).length+'つとも合って初めて正解です。</p>' : '')
+    + '<p class="ans">正解：'+answerLabel(q)+'</p>'
+    + hlBarHtml(q)
+    + '<p class="body"><b>解説</b>　'+expBodyHtml(q)+'</p>'
+    + explImgHtml + expImgHtml + srsNoteHtml(srsInfo);
+  var memoSlot = document.getElementById("memoSlot");
+  if(memoSlot){ memoSlot.innerHTML = memoEditorHtml(); bindMemoEditor(memoSlot, q); }
+  bindHighlighting(box, q);
+  document.getElementById("progressBar").style.width = Math.round((session.idx+1)/session.queue.length*100) + "%";
+  var last = session.idx >= session.queue.length-1;
+  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">'+(last ? "結果を見る" : "次の問題へ")+'</button>';
+  document.getElementById("btnNext").addEventListener("click", function(){
+    if(last){ renderFinish(); } else { session.idx++; renderQuestion(); }
+  });
+  updateSummary();
+  saveProgress();
+  box.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+function renderFinish(){
+  session.finished = true;
+  if(!(session.meta && session.meta.kind === "srs")) clearProgress();
+  var ids = session.queue;
+  var total = ids.length;
+  var correct = 0; session.answers.forEach(function(a){ if(a.correct) correct++; });
+  if(!session.answers.length){ answerLog.slice(0, total).forEach(function(h){ if(h.correct) correct++; }); }
+  var rate = Math.round(correct/total*100);
+  if(session.meta && session.meta.kind==="year"){ saveOwnYearScore(session.meta.year, correct, total); }
+  document.getElementById("quizCount").textContent = "完了";
+  document.getElementById("quizBody").innerHTML =
+    '<div class="finish-card"><div class="big">'+correct+'<small> / '+total+' 問正解</small></div>'
+    + '<p>正答率 '+rate+'% ・ '+escapeHtml(session.label)+'</p>'
+    + maxStreakHtml()
+    + '<div class="btn-row" style="justify-content:center">'
+    + '<button type="button" class="btn" id="btnToStats">成績・苦手分野を見る</button>'
+    + '<button type="button" class="btn secondary" id="btnToHome">問題を選び直す</button>'
+    + '</div></div>';
+  document.getElementById("btnToStats").addEventListener("click", function(){ renderStats(); showView("stats"); });
+  document.getElementById("btnToHome").addEventListener("click", function(){ showView("home"); });
+  /* 演習時間を累計へ反映し、10時間の節目に達していれば称賛を表示（レポートには反映後の累計を含める） */
+  checkpointSessionTime();
+  checkStudyMilestone();
+  /* 見直し（チェックした問題）と間違えた問題だけのセッションは、復習扱いとして成績送信しない */
+  if(!session.reported && !(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs"))){ session.reported = true; enqueueReport(buildSessionReport(true)); }
+}
+
+/* ================= 演習の途中経過の保存・再開（端末内： kt_progress） =================
+   1問表示するたび・回答するたびに保存するので、アプリを閉じたり落ちたりしても
+   ホームの「前回の続き」から、解いていた問題・回答済みの状態のまま再開できる。 */
+function saveProgress(){
+  if(!session || session.finished) return;
+  if(session.meta && session.meta.kind === "srs") return;
+  var data = {
+    v:1, savedAt:Date.now(),
+    label:session.label, meta:session.meta || null,
+    queue:session.queue, idx:session.idx,
+    answers:session.answers, reported:!!session.reported,
+    filterSuffix:session.filterSuffix || "",
+    locked:!!session.locked, lastAnswer:session.lastAnswer || null, picked:session.picked || [],
+    streak:streak, maxStreak:maxStreak, soundEnabled:soundEnabled,
+    answerLog: answerLog.map(function(h){
+      return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:(h.at instanceof Date ? h.at.toISOString() : h.at) };
+    })
+  };
+  lsSet("kt_progress", JSON.stringify(data));
+}
+function clearProgress(){ try{ localStorage.removeItem("kt_progress"); }catch(e){} }
+function loadProgress(){
+  try{
+    var d = JSON.parse(lsGet("kt_progress") || "null");
+    if(d && Array.isArray(d.queue) && d.queue.length && typeof d.idx === "number" && d.idx >= 0 && d.idx < d.queue.length) return d;
+  }catch(e){}
+  return null;
+}
+function renderResumeBanner(){
+  var wrap = document.getElementById("resumeWrap");
+  if(!wrap) return;
+  var live = session && !session.finished && !(session.meta && session.meta.kind === "srs");
+  var d = live ? null : loadProgress();
+  if(!live && !d){ wrap.innerHTML = ""; return; }
+  var label = live ? session.label : d.label;
+  var total = live ? session.queue.length : d.queue.length;
+  var idx = live ? session.idx : d.idx;
+  var ans = live ? session.answers.length : (d.answers || []).length;
+  var lockedNow = live ? !!session.locked : !!d.locked;
+  wrap.innerHTML = '<div class="sec resume-sec">'
+    + '<h2 style="margin:0 0 4px;font-size:18px">前回の続きがあります</h2>'
+    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(label) + '：全' + total + '問中 ' + (idx + 1) + '問目' + (lockedNow ? '（回答済み）' : '') + '・ここまで ' + ans + '問に回答しました。閉じる前の状態のまま再開できます。</p>'
+    + '<div class="btn-row"><button type="button" class="btn" id="btnResume">続きから解く</button>'
+    + '<button type="button" class="btn secondary" id="btnDiscardProgress">破棄して最初からにする</button></div></div>';
+  document.getElementById("btnResume").addEventListener("click", function(){
+    if(session && !session.finished && !(session.meta && session.meta.kind === "srs")){ showView("quiz"); return; }
+    if(session && session.meta && session.meta.kind === "srs"){ session = null; }
+    var saved = loadProgress();
+    if(saved) restoreSession(saved);
+  });
+  document.getElementById("btnDiscardProgress").addEventListener("click", function(){
+    if(!(session && !session.finished)){
+      var saved = loadProgress();
+      if(saved){
+        session = { queue:saved.queue, idx:saved.idx, label:saved.label, meta:saved.meta || null, locked:false, answers:saved.answers || [], startedAt:Date.now(), reported:!!saved.reported, finished:false };
+        flushInterrupted();
+        session = null;
+      }
+    } else {
+      flushInterrupted();
+      session = null;
+    }
+    clearProgress();
+    var tab = document.getElementById("tab-quiz");
+    if(tab){ tab.disabled = true; tab.style.opacity = ".45"; }
+    renderResumeBanner();
+  });
+}
+function restoreSession(d){
+  streak = d.streak || 0;
+  maxStreak = d.maxStreak || 0;
+  soundEnabled = d.soundEnabled !== false;
+  var savedLocked = !!d.locked;
+  var savedLast = d.lastAnswer || null;
+  var savedPicked = d.picked || [];
+  session = { queue:d.queue.slice(), idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[] };
+  answerLog = (d.answerLog || []).map(function(h){
+    return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:new Date(h.at) };
+  });
+  var tab = document.getElementById("tab-quiz");
+  tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
+  showView("quiz");
+  renderQuestion();
+  if(savedLocked && savedLast){
+    session.locked = true;
+    session.lastAnswer = savedLast;
+    restoreAnsweredUI(currentQ());
+  } else if(savedPicked && savedPicked.length){
+    var q = currentQ();
+    if(q && isMulti(q)){
+      session.picked = savedPicked.slice();
+      session.picked.forEach(function(i){
+        var btn = document.querySelector('.choice[data-i="' + i + '"]');
+        if(btn){ btn.classList.add("selected"); btn.setAttribute("aria-pressed", "true"); }
+      });
+      var need = answerIdxs(q).length;
+      var hint = document.getElementById("multiHint");
+      if(hint) hint.textContent = session.picked.length + " / " + need + " 選択中";
+      var cb = document.getElementById("btnConfirm");
+      if(cb) cb.disabled = session.picked.length !== need;
+      saveProgress();
+    }
+  }
+}
+function restoreAnsweredUI(q){
+  var last = session.lastAnswer;
+  if(!last || !q) return;
+  var pickedArr = Array.isArray(last.picked) ? last.picked.slice() : [last.picked];
+  var correct = !!last.correct;
+  var multi = isMulti(q);
+  var partial = false;
+  if(multi && !correct){
+    partial = pickedArr.some(function(i){ return answerIdxs(q).indexOf(i) >= 0; })
+      && pickedArr.length === answerIdxs(q).length;
+  }
+  updateStreakPill();
+  var confirmBtn = document.getElementById("btnConfirm");
+  if(confirmBtn) confirmBtn.disabled = true;
+  document.querySelectorAll(".choice").forEach(function(btn, i){
+    btn.disabled = true;
+    btn.classList.remove("selected");
+    var isAns = answerIdxs(q).indexOf(i) >= 0;
+    var wasPicked = pickedArr.indexOf(i) >= 0;
+    if(isAns && wasPicked) btn.classList.add("correct");
+    else if(isAns) btn.classList.add("picked-correct");
+    else if(wasPicked) btn.classList.add("wrong");
+    else btn.classList.add("dim");
+  });
+  var box = document.getElementById("explainBox");
+  box.className = "explain show " + (correct ? "ok" : "ng");
+  var expImgHtml = "";
+  if(q.images && q.images.length){
+    expImgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  var explImgHtml = "";
+  if(q.expl_images && q.expl_images.length){
+    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  box.innerHTML = '<p class="verdict">' + (correct ? "○ 正解です" : "× 不正解") + '</p>'
+    + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は' + answerIdxs(q).length + 'つとも合って初めて正解です。</p>' : '')
+    + '<p class="ans">正解：' + answerLabel(q) + '</p>'
+    + hlBarHtml(q)
+    + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + '</p>'
+    + explImgHtml + expImgHtml;
+  var memoSlot = document.getElementById("memoSlot");
+  if(memoSlot){ memoSlot.innerHTML = memoEditorHtml(); bindMemoEditor(memoSlot, q); }
+  bindHighlighting(box, q);
+  document.getElementById("progressBar").style.width = Math.round((session.idx + 1) / session.queue.length * 100) + "%";
+  var lastQ = session.idx >= session.queue.length - 1;
+  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">' + (lastQ ? "結果を見る" : "次の問題へ") + '</button>';
+  document.getElementById("btnNext").addEventListener("click", function(){
+    if(lastQ){ renderFinish(); } else { session.idx++; session.locked = false; session.lastAnswer = null; renderQuestion(); }
+  });
+  saveProgress();
+}
+window.addEventListener("pagehide", function(){
+  if(session && !session.finished){ checkpointSessionTime(); saveProgress(); }
+});
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "hidden" && session && !session.finished){ checkpointSessionTime(); saveProgress(); }
+});
+
+/* ================= 成績 ================= */
+function statsBySubject(){
+  var map = {};
+  SUBJECTS.forEach(function(s){ map[s]={total:0,correct:0}; });
+  answerLog.forEach(function(h){ if(map[h.subject]){ map[h.subject].total++; if(h.correct) map[h.subject].correct++; } });
+  return map;
+}
+function weakestSubject(){
+  var map = statsBySubject(), weak=null;
+  Object.keys(map).forEach(function(s){
+    var d = map[s];
+    if(d.total>=3){ var r = d.correct/d.total; if(!weak || r<weak.rate) weak={subject:s, rate:r, total:d.total, correct:d.correct}; }
+  });
+  return weak;
+}
+function updateSummary(){
+  var total = cumStats.total, correct = cumStats.correct;
+  document.getElementById("sumTotal").textContent = total;
+  document.getElementById("sumRate").textContent = total ? Math.round(correct/total*100)+"%" : "—";
+  document.getElementById("sumCorrect").textContent = total ? (correct+"問正解") : "まだ解いていません";
+  var w = weakestUnits(1)[0];
+  document.getElementById("sumWeak").textContent = w ? (w.subject+"・"+w.theme) : "—";
+}
+function renderStats(){
+  updateSummary();
+  var map = statsBySubject();
+  var weakList = weakestUnits(5);
+  var wc = document.getElementById("weakCallout");
+  if(weakList.length){
+    var wrows = weakList.map(function(w, i){
+      return '<div class="weak-row"><span class="weak-rank">'+(i+1)+'</span><span class="weak-name">'+escapeHtml(w.subject)+'・'+escapeHtml(w.theme)+'</span><span class="weak-val">正答率 '+Math.round(w.rate*100)+'%（'+w.total+'問中'+w.correct+'問正解）</span></div>';
+    }).join("");
+    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手な単元（正答率が低い順・上位5つ）</div><div class="weak-list">'+wrows+'</div><p>これまでの累計で、5問以上解いた単元の中から判定しています。ホームの「類題をまとめて解く」からその単元を解き直すと効率よく底上げできます。</p></div>';
+  } else {
+    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手分野</div><div class="v">まだ判定できません</div><p>同じ単元を5問以上解くと、苦手な単元がここに表示されます。</p></div>';
+  }
+  var html = "";
+  SUBJECTS.forEach(function(s){
+    var d = map[s];
+    var rate = d.total ? Math.round(d.correct/d.total*100) : null;
+    var cls = rate===null ? "none" : (rate<60 ? "low" : "");
+    html += '<div class="bar-row"><span class="name">'+escapeHtml(s)+'</span>'
+      + '<span class="bar-track"><span class="bar-fill '+cls+'" style="display:block;width:'+(rate===null?0:rate)+'%"></span></span>'
+      + '<span class="val">'+(rate===null ? "未挑戦" : rate+"%（"+d.correct+"/"+d.total+"）")+'</span></div>';
+  });
+  document.getElementById("subjectBars").innerHTML = html;
+
+  var yhtml = "";
+  var yearMap = cumStats.years || {};
+  YEARS.forEach(function(y){
+    var yd = yearMap[y] || { total:0, correct:0 };
+    var yrate = yd.total ? Math.round(yd.correct/yd.total*100) : null;
+    var ycls = yrate===null ? "none" : (yrate<60 ? "low" : "");
+    yhtml += '<div class="bar-row" style="grid-template-columns:82px 1fr auto"><span class="name">'+escapeHtml(y)+'</span>'
+      + '<span class="bar-track"><span class="bar-fill '+ycls+'" style="display:block;width:'+(yrate===null?0:yrate)+'%"></span></span>'
+      + '<span class="val">'+(yrate===null ? "まだ解いていません" : yrate+"%（"+yd.correct+"/"+yd.total+"）")+'</span></div>';
+  });
+  var yb = document.getElementById("yearBars");
+  if(yb) yb.innerHTML = yhtml;
+
+  var hw = document.getElementById("historyWrap");
+  if(!answerLog.length){
+    hw.innerHTML = '<div class="empty" style="margin-top:12px">まだ回答履歴がありません。問題を解くと、ここに履歴と科目別の正答率が表示されます。</div>';
+  } else {
+    var items = answerLog.slice(0,15).map(function(h){
+      var q = QUESTIONS.filter(function(x){return x.id===h.qId;})[0];
+      return '<li><span class="mark '+(h.correct?"ok":"ng")+'">'+(h.correct?"○":"×")+'</span><span><span class="hq">'+escapeHtml(q?q.q:"")+'</span><br /><span class="hm">'+h.year+' ・ '+escapeHtml(h.subject)+' ・ '+escapeHtml(h.theme)+'</span></span></li>';
+    }).join("");
+    hw.innerHTML = '<ul class="history">'+items+'</ul>';
+  }
+}
+
+/* ================= ダウンロード（CSV） ================= */
+document.getElementById("btnCsv").addEventListener("click", function(){
+  var rows = [["日時","年度","科目","出題位置","問題","結果"]];
+  answerLog.slice().reverse().forEach(function(h){
+    var q = QUESTIONS.filter(function(x){return x.id===h.qId;})[0];
+    rows.push([h.at.toLocaleString("ja-JP"), h.year, h.subject, h.theme, q?q.q:"", h.correct?"正解":"不正解"]);
+  });
+  var csv = rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(","); }).join("\r\n");
+  var blob = new Blob(["\uFEFF"+csv], {type:"text/csv;charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "seiseki.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+});
+document.getElementById("btnReset").addEventListener("click", function(){
+  answerLog = [];
+  cumStats = { total:0, correct:0, units:{}, years:{} };
+  try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_wrong"); localStorage.removeItem("kt_stats"); localStorage.removeItem("kt_seen"); }catch(e){}
+  clearProgress();
+  updateSummary(); renderStats();
+  if(typeof buildWrong === "function") buildWrong();
+  if(typeof renderResumeBanner === "function") renderResumeBanner();
+  if(typeof updateFilterNote === "function") updateFilterNote();
+});
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+/* ================= コピー管理（コピーID・成績送信・無効化チェック） ================= */
+var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeytmrw3h1PjpBzRBeNXk4MY2HL0vOD4K5aWhSEEln4-m0E2w/formResponse";
+var CHECK_URL = "https://script.google.com/macros/s/AKfycbzCqN2Rp-hqWJ0qubNPnqo6TynMSonPNfUY3YKrSC0Jm207V5P0ldmeg_mnBoAgaEFy/exec";
+var ENTRY = {
+  name:"entry.885042622",
+  at:"entry.963927937",
+  mode:"entry.2008623185",
+  total:"entry.2143228584",
+  correct:"entry.1299829268",
+  rate:"entry.505332361",
+  subjects:"entry.1099343835",
+  studyTime:"entry.1068399840"
+};
+
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+/* 問題バンク差し替え（科目分類を旧8科目から新18分野へ再編）に伴い、旧バンク時代の保存データ
+   （年度別スコア・送信キュー）を一度だけリセットし、新しい問題IDと混ざらないようにする。
+   名前・コピーID・自信なしチェック（フラグ）・メモ・マーカー・間違えた問題・勉強時間・累積統計は保持する。
+   あわせて kt_stats の科目別カウンタ（units の「科目||単元」キー）を旧8科目から新18分野へ移行する。
+   対応は 解剖学→解剖組織、病理学→病理学、薬理学→薬理毒性学、生理学→生理学、微生物学→微生物学、
+   公衆衛生学→公衆衛生学、臨床内科学→内科学、臨床外科学→外科学。
+   ※これは近似移行である：旧科目の内訳を新分野へ細分することはできないため、たとえば旧・微生物学に
+   含まれていた寄生虫学分のカウンタは微生物学側に合算されたままになる（新分野側へは移行しない）。
+   年度別カウンタ（years）と総計（total/correct）はそのまま保持し、新分野キーが既にある場合は合算する */
+if(lsGet("kt_bank") !== "bank18fields-v1"){
+  try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_queue"); }catch(e){}
+  try{
+    var stMig = JSON.parse(lsGet("kt_stats") || "null");
+    if(stMig && stMig.units && typeof stMig.units === "object"){
+      var SUBJ_MAP_18 = {"解剖学":"解剖組織","病理学":"病理学","薬理学":"薬理毒性学","生理学":"生理学","微生物学":"微生物学","公衆衛生学":"公衆衛生学","臨床内科学":"内科学","臨床外科学":"外科学"};
+      var nuMig = {};
+      Object.keys(stMig.units).forEach(function(k){
+        var pMig = k.split("||");
+        var nkMig = (SUBJ_MAP_18[pMig[0]] || pMig[0]) + "||" + pMig.slice(1).join("||");
+        if(!nuMig[nkMig]) nuMig[nkMig] = { total:0, correct:0 };
+        nuMig[nkMig].total += (stMig.units[k] && stMig.units[k].total) || 0;
+        nuMig[nkMig].correct += (stMig.units[k] && stMig.units[k].correct) || 0;
+      });
+      stMig.units = nuMig;
+      lsSet("kt_stats", JSON.stringify(stMig));
+      cumStats = loadStats();
+    }
+  }catch(e){}
+  lsSet("kt_bank", "bank18fields-v1");
+}
+
+/* 問題バンク更新（第77回に7問追加：必須1〜3・A19・A23・B62・D59）に伴い、旧バンク時代の
+   年度別スコア・送信キューを一度だけリセットする。それ以外の保存データ（名前・コピーID・
+   自信なしチェック（フラグ）・メモ・マーカー（ハイライト）・間違えた問題・勉強時間・
+   累積統計・復習スケジュール・既出記録・進行中セッション）はすべて保持する */
+if(lsGet("kt_bank") !== "bank-web-v1"){
+  try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_queue"); }catch(e){}
+  lsSet("kt_bank", "bank-web-v1");
+}
+
+function getCopyId(){
+  var id = lsGet("kt_copyid");
+  if(!id){
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    var arr = new Uint8Array(8), i;
+    if(window.crypto && crypto.getRandomValues){ crypto.getRandomValues(arr); }
+    else { for(i=0;i<8;i++) arr[i] = Math.floor(Math.random()*256); }
+    id = "";
+    for(i=0;i<8;i++) id += chars[arr[i] % chars.length];
+    lsSet("kt_copyid", id);
+  }
+  return id;
+}
+var COPY_ID = getCopyId();
+
+/* ---- 成績送信キュー ---- */
+function loadQueue(){ try{ return JSON.parse(lsGet("kt_queue") || "[]"); }catch(e){ return []; } }
+function saveQueue(q){ lsSet("kt_queue", JSON.stringify(q)); }
+function enqueueReport(rep){ var q = loadQueue(); q.push(rep); saveQueue(q); flushQueue(); }
+function flushQueue(){
+  if(!navigator.onLine) return;
+  var q = loadQueue();
+  if(!q.length) return;
+  var item = q[0];
+  var params = new URLSearchParams();
+  params.set(ENTRY.name, item.name);
+  params.set(ENTRY.at, item.at);
+  params.set(ENTRY.mode, item.mode);
+  params.set(ENTRY.total, item.total);
+  params.set(ENTRY.correct, item.correct);
+  params.set(ENTRY.rate, item.rate);
+  params.set(ENTRY.subjects, item.subjects);
+  /* 総勉強時間：キューに保持した累計秒を「12時間34分」形式にして送る（旧キューに無い場合は 0分） */
+  params.set(ENTRY.studyTime, fmtStudyDurationForReport(item.study_total_sec || 0));
+  fetch(FORM_URL, {
+    method:"POST",
+    mode:"no-cors",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body: params.toString()
+  }).then(function(){
+    var rest = loadQueue(); rest.shift(); saveQueue(rest);
+    if(rest.length) flushQueue();
+  }).catch(function(){ /* 送信できない場合はキューに残し、次回接続時に再送する */ });
+}
+function reportModeForSession(completed){
+  if(session && session.meta && session.meta.kind==="year" && session.meta.year){
+    return completed ? ("年度別（" + session.meta.year + "）通し") : ("年度別（" + session.meta.year + "）");
+  }
+  /* 旧データ互換：ラベルが「第○回（年度別）」形式の場合も統一表記に変換する */
+  if(session && session.label){
+    var m = String(session.label).match(/^(第\d+回)（年度別）$/);
+    if(m){ return completed ? ("年度別（" + m[1] + "）通し") : ("年度別（" + m[1] + "）"); }
+  }
+  return session ? session.label : "";
+}
+function flushInterrupted(){
+  if(session && !session.finished) checkpointSessionTime();
+  checkStudyMilestone();
+  if(session && session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs")){ session.reported = true; return; }
+  if(session && !session.reported && !session.finished && session.answers && session.answers.length>0){
+    session.reported = true;
+    enqueueReport(buildSessionReport(false));
+  }
+}
+function buildSessionReport(completed){
+  var bySub = {};
+  session.answers.forEach(function(a){
+    if(!bySub[a.subject]) bySub[a.subject] = {t:0, c:0};
+    bySub[a.subject].t++;
+    if(a.correct) bySub[a.subject].c++;
+  });
+  var parts = Object.keys(bySub).map(function(s){
+    var d = bySub[s];
+    return s + " " + d.c + "/" + d.t + "（" + Math.round(d.c/d.t*100) + "%）";
+  });
+  var total = session.answers.length;
+  var correct = 0;
+  session.answers.forEach(function(a){ if(a.correct) correct++; });
+  var name = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
+  return {
+    name: (name || "名前未入力") + "（コピーID: " + COPY_ID + "）",
+    at: new Date().toLocaleString("ja-JP"),
+    mode: reportModeForSession(!!completed),
+    total: String(total),
+    correct: String(correct),
+    rate: (total ? Math.round(correct/total*100) : 0) + "%",
+    subjects: parts.join("、"),
+    /* その時点の累計勉強時間（秒）。flushQueue が「総勉強時間」項目（entry.1068399840）へ「12時間34分」形式で送る */
+    study_total_sec: loadStudy().total
+  };
+}
+
+/* ---- 自分の年度別（通し）最新スコア：端末内に保持 ---- */
+function loadOwnYearScores(){ try{ return JSON.parse(lsGet("kt_year_scores") || "{}"); }catch(e){ return {}; } }
+function saveOwnYearScore(year, correct, total){
+  if(!year) return;
+  var map = loadOwnYearScores();
+  map[year] = {correct: correct, total: total, at: new Date().toISOString()};
+  lsSet("kt_year_scores", JSON.stringify(map));
+}
+
+/* ---- 無効化チェック ---- */
+function showLock(){ document.getElementById("lockScreen").classList.add("show"); }
+function hideLock(){ document.getElementById("lockScreen").classList.remove("show"); }
+function checkEnabled(){
+  fetch(CHECK_URL + "?copy=" + encodeURIComponent(COPY_ID), { method:"GET" })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if(data && data.enabled === false){ lsSet("kt_locked","1"); showLock(); }
+      else if(data && data.enabled === true){ lsSet("kt_locked","0"); hideLock(); }
+    })
+    .catch(function(){ /* チェックできない（オフライン等）場合はそのまま使える */ });
+}
+
+/* ---- 初期化 ----
+   UIの初期化を先に行い、1つ失敗しても他が巻き添えにならないよう個別にガードする。
+   コピー管理（通信系）は最後に実行し、ここで例外が出てもUIに影響しないようにする */
+try{ initModeAccordions(); window.__ktUiReady = true; }catch(e){}
+try{ initFilterUI(); }catch(e){}
+try{ buildHome(); }catch(e){}
+try{ renderResumeBanner(); }catch(e){}
+try{ updateSummary(); }catch(e){}
+try{ initStudy(); }catch(e){}
+
+(function initLink(){
+  var cid = document.getElementById("copyIdText");
+  if(cid) cid.textContent = "コピーID: " + COPY_ID;
+  var nameInput = document.getElementById("nameInput");
+  if(nameInput){
+    nameInput.value = lsGet("kt_name") || "";
+    nameInput.addEventListener("input", function(){ lsSet("kt_name", nameInput.value); });
+  }
+  if(lsGet("kt_locked") === "1") showLock();
+  checkEnabled();
+  flushQueue();
+  window.addEventListener("online", function(){ checkEnabled(); flushQueue(); });
+})();
+
+}
+
+/* ================= Web版：問題データの読み込み =================
+   問題データは年度別ファイル（data/bank{YY}.json）に分かれている。
+   全年度分を順に読み込んで QUESTIONS を構築してから、従来の初期化
+   （__ktBootApp 内の本体コード）を開始する */
+window.__ktDataLoading = true;
+if("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")){
+  try{ navigator.serviceWorker.register("sw.js").catch(function(){}); }catch(e){}
+}
+(function(){
+  var LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
+  var done = 0;
+  var msg = document.getElementById("ktLoadMsg");
+  var bar = document.getElementById("ktLoadBarFill");
+  function progress(){
+    if(msg) msg.textContent = "問題データを読み込み中…（" + done + " / " + LOAD_YEARS.length + "年度）";
+    if(bar) bar.style.width = Math.round(done / LOAD_YEARS.length * 100) + "%";
+  }
+  function fail(yy){
+    window.__ktDataLoading = false;
+    if(msg) msg.textContent = "問題データ（第" + yy + "回）を読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。";
+    if(bar) bar.style.background = "#B42318";
+  }
+  function step(){
+    if(done >= LOAD_YEARS.length){
+      var ov = document.getElementById("ktLoading");
+      if(ov && ov.parentNode) ov.parentNode.removeChild(ov);
+      window.__ktDataLoading = false;
+      __ktBootApp.call(window);
+      return;
+    }
+    var yy = LOAD_YEARS[done];
+    fetch("data/bank" + yy + ".json")
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function(list){
+        for(var i = 0; i < list.length; i++) QUESTIONS.push(list[i]);
+        done++;
+        progress();
+        step();
+      })
+      .catch(function(){ fail(yy); });
+  }
+  progress();
+  step();
+})();
+</script>
+</body>
+</html>
