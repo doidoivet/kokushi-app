@@ -3248,6 +3248,29 @@ var ENTRY = {
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 
+/* バンク移行の適用管理：移行は移行IDごとに一度だけ適用する。適用済みIDは kt_bank_migs
+   （JSON配列）に記録する。以前は複数の移行ブロックが単一キー kt_bank を別々のマーカー値で
+   書き合っていたため、起動のたびに全ブロックが再実行され kt_year_scores と kt_queue が
+   消えていた。旧ビルドの端末（kt_bank に現行マーカーのいずれかが入っている）は、従来は
+   両移行とも毎起動実行されていたので、両方とも適用済みとして引き継ぐ */
+var KT_BANK_MIG_IDS_ = ["bank18fields-v1", "bank-web-v1"];
+var ktBankMigs_ = (function(){
+  try{
+    var arr = JSON.parse(lsGet("kt_bank_migs") || "null");
+    if(Array.isArray(arr)) return arr;
+  }catch(e){}
+  if(KT_BANK_MIG_IDS_.indexOf(lsGet("kt_bank")) >= 0){
+    lsSet("kt_bank_migs", JSON.stringify(KT_BANK_MIG_IDS_));
+    return KT_BANK_MIG_IDS_.slice();
+  }
+  return [];
+})();
+function bankMigDone_(id){ return ktBankMigs_.indexOf(id) >= 0; }
+function bankMigMark_(id){
+  if(!bankMigDone_(id)){ ktBankMigs_.push(id); lsSet("kt_bank_migs", JSON.stringify(ktBankMigs_)); }
+  lsSet("kt_bank", id);
+}
+
 /* 問題バンク差し替え（科目分類を旧8科目から新18分野へ再編）に伴い、旧バンク時代の保存データ
    （年度別スコア・送信キュー）を一度だけリセットし、新しい問題IDと混ざらないようにする。
    名前・コピーID・自信なしチェック（フラグ）・メモ・マーカー・間違えた問題・勉強時間・累積統計は保持する。
@@ -3257,7 +3280,7 @@ function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
    ※これは近似移行である：旧科目の内訳を新分野へ細分することはできないため、たとえば旧・微生物学に
    含まれていた寄生虫学分のカウンタは微生物学側に合算されたままになる（新分野側へは移行しない）。
    年度別カウンタ（years）と総計（total/correct）はそのまま保持し、新分野キーが既にある場合は合算する */
-if(lsGet("kt_bank") !== "bank18fields-v1"){
+if(!bankMigDone_("bank18fields-v1")){
   try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_queue"); }catch(e){}
   try{
     var stMig = JSON.parse(lsGet("kt_stats") || "null");
@@ -3276,16 +3299,16 @@ if(lsGet("kt_bank") !== "bank18fields-v1"){
       cumStats = loadStats();
     }
   }catch(e){}
-  lsSet("kt_bank", "bank18fields-v1");
+  bankMigMark_("bank18fields-v1");
 }
 
 /* 問題バンク更新（第77回に7問追加：必須1〜3・A19・A23・B62・D59）に伴い、旧バンク時代の
    年度別スコア・送信キューを一度だけリセットする。それ以外の保存データ（名前・コピーID・
    自信なしチェック（フラグ）・メモ・マーカー（ハイライト）・間違えた問題・勉強時間・
    累積統計・復習スケジュール・既出記録・進行中セッション）はすべて保持する */
-if(lsGet("kt_bank") !== "bank-web-v1"){
+if(!bankMigDone_("bank-web-v1")){
   try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_queue"); }catch(e){}
-  lsSet("kt_bank", "bank-web-v1");
+  bankMigMark_("bank-web-v1");
 }
 
 function getCopyId(){
