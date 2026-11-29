@@ -272,7 +272,8 @@
   .hl-float-label{font-size:13px;font-weight:700;color:var(--ink-2)}
   .hl-float-del{display:block;min-height:44px;padding:8px 16px;border:none;border-radius:10px;background:var(--ng-bg);color:var(--ng);font-size:14px;font-weight:800;cursor:pointer}
   .hl-float-close{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink-2);font-size:14px;font-weight:700;cursor:pointer}
-  body.hl-bar-open .wrap{padding-top:120px}
+  /* バー表示中も本文レイアウトは動かさない。以前は body.hl-bar-open で .wrap に padding-top（120px）を
+     付けていて、テキスト選択のたびに画面全体が 120px 上下に跳ねていた。バーは fixed の重ね表示のみとする */
 
   /* Memo（マイメモ） */
   .memo{margin-top:16px;background:var(--card-2);border:1.5px solid var(--line);border-radius:14px;padding:16px;text-align:left}
@@ -2137,6 +2138,16 @@ function hlSelOffsets(span){
    範囲の開始・終了オフセットは選択時点で hlPending に保存し、バーのタップで選択が解除されても適用できる */
 var hlBindings = [];
 var hlSelTimer = null;
+/* 長押し選択の確定時にブラウザ（Android Chrome 等）が選択範囲を見せるために自動スクロールし、
+   画面がかくっと動くことがある。指がほぼ動いていない長押しの場合だけ、選択開始時点の
+   スクロール位置へ戻して打ち消す（ドラッグ選択中の自動スクロールは妨げない） */
+var hlScrollSnap = null;
+function hlRestoreScrollSnap(){
+  var s = hlScrollSnap; hlScrollSnap = null;
+  if(!s || !s.ok) return;
+  if(Date.now() - s.t > 3000) return;
+  if(Math.abs(window.scrollY - s.y) > 2) window.scrollTo(0, s.y);
+}
 function updateHlFloatFromSelection(){
   var sel = window.getSelection();
   if(!sel || sel.rangeCount === 0 || sel.isCollapsed){
@@ -2164,6 +2175,7 @@ function updateHlFloatFromSelection(){
   if(rawStart == null || rawEnd == null || rawEnd <= rawStart) return;
   hlPending = {mode:"add", container:binding.container, q:binding.q, start:rawStart, end:rawEnd};
   showHlFloat("add");
+  hlRestoreScrollSnap();
 }
 document.addEventListener("selectionchange", function(){
   if(hlSelTimer) clearTimeout(hlSelTimer);
@@ -2180,6 +2192,15 @@ function bindHighlighting(container, q){
   /* 範囲選択（長押し／ドラッグ）が確定したら、画面上部に色バーを出す */
   span.addEventListener("mouseup", function(){ setTimeout(updateHlFloatFromSelection, 30); });
   span.addEventListener("touchend", function(){ setTimeout(updateHlFloatFromSelection, 150); });
+  span.addEventListener("touchstart", function(e){
+    var t = (e.touches && e.touches.length === 1) ? e.touches[0] : null;
+    hlScrollSnap = t ? {y:window.scrollY, x:t.clientX, y0:t.clientY, ok:true, t:Date.now()} : null;
+  }, {passive:true});
+  span.addEventListener("touchmove", function(e){
+    if(!hlScrollSnap || !hlScrollSnap.ok) return;
+    var t = e.touches && e.touches[0];
+    if(t && (Math.abs(t.clientX - hlScrollSnap.x) > 12 || Math.abs(t.clientY - hlScrollSnap.y0) > 12)) hlScrollSnap.ok = false;
+  }, {passive:true});
   span.addEventListener("click", function(e){
     var t = e.target;
     if(t && t.tagName === "MARK" && t.classList.contains("hl")){
