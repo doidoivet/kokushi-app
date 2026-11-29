@@ -432,6 +432,14 @@
   .f3-pass p.f3-note{font-weight:400}
   .f3-ngtag{background:#F7E3E0;color:#A33B2E;border-color:#EBC5BF}
   /* ==== F3 ここまで ==== */
+  /* ==== SYNC（2026-11-29 追加）：端末引き継ぎ ==== */
+  .gate-sync{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+  .gate-sync-or{margin:0 0 12px;text-align:center;font-size:13px;color:var(--ink-2)}
+  .gate-sync-msg{margin:10px 0 0;min-height:1.2em;text-align:center;font-size:13.5px;color:#B3261E}
+  .sync-label{margin:0 0 6px;font-weight:700;color:var(--ink)}
+  .sync-full{width:100%;margin-top:8px}
+  /* ==== SYNC ここまで ==== */
+
   .study-celebration{position:fixed;inset:0;z-index:55;background:rgba(46,44,38,.45);display:none;align-items:center;justify-content:center;padding:24px}
   .study-celebration.show{display:flex}
   .sc-card{background:var(--card);border:2px solid var(--ok-line);border-radius:16px;padding:26px 22px;text-align:center;max-width:420px;width:100%;box-shadow:var(--shadow)}
@@ -599,6 +607,25 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
         <div id="searchResults"></div>
       </div>
     </div>
+    <!-- SYNC（2026-11-29 追加）：端末引き継ぎ -->
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead9" aria-expanded="false" aria-controls="modeBody9"><span class="sec-num">10</span><span class="mode-title">端末引き継ぎ</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody9" hidden>
+        <p class="desc" id="syncStatus" style="margin:0 0 10px"></p>
+        <p class="desc sync-label">引き継ぎコードの設定</p>
+        <div class="f3-search-row">
+          <input type="password" id="syncPinSet" placeholder="引き継ぎコード" autocomplete="off" />
+          <button type="button" class="btn" id="btnSyncPin">設定する</button>
+        </div>
+        <p class="desc sync-label" style="margin-top:14px">ほかの端末の記録を引き継ぐ</p>
+        <div class="f3-search-row">
+          <input type="text" id="syncIdIn" placeholder="コピーID" autocomplete="off" />
+          <input type="password" id="syncPinIn" placeholder="引き継ぎコード（設定している場合）" autocomplete="off" />
+        </div>
+        <button type="button" class="btn secondary sync-full" id="btnSyncRestore">引き継ぐ</button>
+      </div>
+    </div>
+
 
   </section>
 
@@ -661,6 +688,14 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <p class="name-gate-title">名前を入力してください</p>
     <input type="text" id="gateNameInput" placeholder="名前" autocomplete="name" />
     <button class="btn" id="btnGateStart" type="button" disabled>はじめる</button>
+    <div class="gate-sync">
+      <p class="gate-sync-or">または</p>
+      <input type="text" id="gateSyncId" placeholder="コピーID" autocomplete="off" />
+      <input type="password" id="gateSyncPin" placeholder="引き継ぎコード（設定している場合）" autocomplete="off" />
+      <button class="btn secondary" id="btnGateSync" type="button">コピーIDで引き継ぐ</button>
+      <p class="gate-sync-msg" id="gateSyncMsg"></p>
+    </div>
+
   </div>
 </div>
 
@@ -3779,6 +3814,411 @@ function f3Init(){
 }
 try{ f3Init(); }catch(e){}
 /* ================= F3 ここまで ================= */
+/* ================================================================
+   SYNC（2026-11-29 追加）：端末引き継ぎ・記録の同期
+   戻し方：このブロックと、HTML・CSS の「SYNC」コメント付き部分、
+   initLink 内の syncInit() 呼び出しを取り除けば元に戻せる。
+   仕組み：
+   - 学習記録一式（SYNC_KEYS）を、既存の Apps Script Web アプリの
+     同期エンドポイントに保存する（GET ?sync=meta / ?sync=get、
+     POST action:"sync_put"）。保存先は管理スプレッドシート側に
+     Apps Script が自動作成する「同期メタ」「同期データ」タブ。
+   - 起動時・オンライン復帰時にサーバーと照合し、記録が変わって
+     いれば自動でアップロードする。
+   - 通常同期（同じコピーID同士）の競合規則：最終更新時刻
+     （updatedAt）の新しい方を優先する（last-writer-wins）。
+   - ID引き継ぎ（統合）のときは上書きせずマージする：
+     ・問題ごとのデータ（メモ・自己評価・ハイライト・牛・
+       間違えた問題・フラグ）は和集合。同じ問題に両側ある場合は
+       サーバー側（引き継ぎ先）を優先する。ただし年度別スコアは
+       at（記録時刻）の新しい方、既出回数は単調増加なので大きい方
+       （＝新しい状態）を採用する。
+     ・累計成績と勉強時間は合算する。二重計上防止として、加算済み
+       スナップショットの指紋（コピーID＋累計系データの内容
+       ハッシュ）を kt_sync_merged に記録し、同じ内容は二度加算
+       しない。自分自身のIDで取り込み済みの状態にも加算しない。
+       マージ結果が引き継ぎ元と同一ならサーバーへは送り返さない。
+     ・名前は引き継いだID側を採用する。
+     マージ結果はサーバーへ送り返し、以後は通常同期で行き渡る。
+   - 引き継ぎコード（PIN）を設定したコピーでは、サーバー側で
+     コードのハッシュと照合し、一致しない限り記録を返さない。
+     コード自体がクライアントへ返ることはない。
+   - サーバーが同期に未対応（旧デプロイ）の場合は、status を
+     含まない応答を見て同期だけを静かに無効化する。通常の
+     成績送信・無効化チェックには一切影響しない。
+   ================================================================ */
+var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sync_merged"];
+var syncUnsupported = false;
+var syncBusy = false;
+var syncPushTimer = null;
+
+function syncSnapshot(){
+  var snap = {};
+  SYNC_KEYS.forEach(function(k){
+    var v = lsGet(k);
+    if(v !== null && v !== undefined) snap[k] = v;
+  });
+  return snap;
+}
+function syncHashStr(s){
+  var h = 0x811c9dc5;
+  for(var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+  return ("0000000" + h.toString(16)).slice(-8) + ":" + s.length;
+}
+function syncHashOf(snap){ return syncHashStr(JSON.stringify(snap)); }
+function syncLocalLmt(){ return parseInt(lsGet("kt_sync_lmt") || "0", 10) || 0; }
+function syncSetStatus(msg){
+  var el = document.getElementById("syncStatus");
+  if(el) el.textContent = msg;
+}
+function syncParseObj(s){
+  try{ var v = JSON.parse(s || "null"); if(v && typeof v === "object" && !Array.isArray(v)) return v; }catch(e){}
+  return {};
+}
+function syncParseArr(s){
+  try{ var v = JSON.parse(s || "null"); if(Array.isArray(v)) return v; }catch(e){}
+  return [];
+}
+/* ローカル記録の変更を検知したら、ハッシュと最終更新時刻を更新して true を返す */
+function syncDetectChange(){
+  var h = syncHashOf(syncSnapshot());
+  if(h !== lsGet("kt_sync_hash")){
+    lsSet("kt_sync_hash", h);
+    lsSet("kt_sync_lmt", String(Date.now()));
+    return true;
+  }
+  return false;
+}
+function syncGetJson(url){
+  return fetch(url, { method:"GET" }).then(function(r){ return r.json(); }).catch(function(){ return null; });
+}
+function syncMeta(){
+  return syncGetJson(CHECK_URL + "?sync=meta&copy=" + encodeURIComponent(COPY_ID));
+}
+function syncFetchData(copyId, pin){
+  var u = CHECK_URL + "?sync=get&copy=" + encodeURIComponent(copyId);
+  if(pin) u += "&pin=" + encodeURIComponent(pin);
+  return syncGetJson(u);
+}
+/* サーバーの記録一式でこの端末の記録を置き換える（通常同期用） */
+function syncApplyData(data, updatedAt){
+  var stamp = String(updatedAt || Date.now());
+  SYNC_KEYS.forEach(function(k){
+    try{
+      if(data && Object.prototype.hasOwnProperty.call(data, k)) lsSet(k, data[k]);
+      else localStorage.removeItem(k);
+    }catch(e){}
+  });
+  lsSet("kt_sync_lmt", stamp);
+  lsSet("kt_sync_base", stamp);
+  lsSet("kt_sync_hash", syncHashOf(syncSnapshot()));
+}
+function syncReloadOnce(updatedAt){
+  try{
+    if(sessionStorage.getItem("kt_sync_applied") === String(updatedAt)) return;
+    sessionStorage.setItem("kt_sync_applied", String(updatedAt));
+  }catch(e){}
+  try{ location.reload(); }catch(e){}
+}
+/* 問題ごとデータの和集合マージ：同じ問題はサーバー側（remote）を優先 */
+function syncMergePerQuestion(localStr, remoteStr){
+  var L = syncParseObj(localStr), R = syncParseObj(remoteStr);
+  var out = {};
+  Object.keys(L).forEach(function(k){ out[k] = L[k]; });
+  Object.keys(R).forEach(function(k){ out[k] = R[k]; });
+  return JSON.stringify(out);
+}
+/* 引き継ぎ（統合）用マージ。localSnap / remoteSnap は {キー: 文字列}。
+   opts.additive が false のとき、累計系は加算せずローカルを維持する
+   （取り込み済みのスナップショットを二重に数えないため） */
+function syncMergeSnapshots(localSnap, remoteSnap, opts){
+  var out = {};
+  var has = function(o, k){ return Object.prototype.hasOwnProperty.call(o, k); };
+  /* 名前：引き継いだID側を採用 */
+  if(has(remoteSnap, "kt_name")) out["kt_name"] = remoteSnap["kt_name"];
+  else if(has(localSnap, "kt_name")) out["kt_name"] = localSnap["kt_name"];
+  /* 累計成績：合算（分野別・年度別カウンタも合算） */
+  if(has(localSnap, "kt_stats") || has(remoteSnap, "kt_stats")){
+    if(opts.additive){
+      var Ls = syncParseObj(localSnap["kt_stats"]), Rs = syncParseObj(remoteSnap["kt_stats"]);
+      var st = { total: (Ls.total || 0) + (Rs.total || 0), correct: (Ls.correct || 0) + (Rs.correct || 0), units: {}, years: {} };
+      ["units", "years"].forEach(function(sec){
+        var lu = Ls[sec] || {}, ru = Rs[sec] || {};
+        Object.keys(lu).forEach(function(k){ st[sec][k] = { total: lu[k].total || 0, correct: lu[k].correct || 0 }; });
+        Object.keys(ru).forEach(function(k){
+          if(!st[sec][k]) st[sec][k] = { total: 0, correct: 0 };
+          st[sec][k].total += ru[k].total || 0;
+          st[sec][k].correct += ru[k].correct || 0;
+        });
+      });
+      out["kt_stats"] = JSON.stringify(st);
+    } else if(has(localSnap, "kt_stats")) out["kt_stats"] = localSnap["kt_stats"];
+    else out["kt_stats"] = remoteSnap["kt_stats"];
+  }
+  /* 勉強時間：累計と日別を合算、称賛済み節目は和集合 */
+  if(has(localSnap, "kt_study") || has(remoteSnap, "kt_study")){
+    if(opts.additive){
+      var Ld = syncParseObj(localSnap["kt_study"]), Rd = syncParseObj(remoteSnap["kt_study"]);
+      var sd = { total: (Ld.total || 0) + (Rd.total || 0), days: {}, praised: [] };
+      [Ld.days || {}, Rd.days || {}].forEach(function(days){
+        Object.keys(days).forEach(function(k){ sd.days[k] = (sd.days[k] || 0) + (days[k] || 0); });
+      });
+      var pset = {};
+      [].concat(Ld.praised || [], Rd.praised || []).forEach(function(h){ pset[h] = true; });
+      sd.praised = Object.keys(pset).map(function(h){ return Number(h); }).sort(function(a, b){ return a - b; });
+      out["kt_study"] = JSON.stringify(sd);
+    } else if(has(localSnap, "kt_study")) out["kt_study"] = localSnap["kt_study"];
+    else out["kt_study"] = remoteSnap["kt_study"];
+  }
+  /* 問題ごとデータ（牛・自己評価・旧SRS・メモ・ハイライト）：和集合、同じ問題はサーバー側優先 */
+  ["kt_cow", "kt_eval", "kt_srs", "kt_memos", "kt_highlights"].forEach(function(k){
+    if(has(localSnap, k) || has(remoteSnap, k)) out[k] = syncMergePerQuestion(localSnap[k], remoteSnap[k]);
+  });
+  /* 既出回数：単調増加カウンタなので、大きい方（新しい状態）を採用 */
+  if(has(localSnap, "kt_seen") || has(remoteSnap, "kt_seen")){
+    var Lsn = syncParseObj(localSnap["kt_seen"]), Rsn = syncParseObj(remoteSnap["kt_seen"]);
+    var sn = {};
+    Object.keys(Lsn).forEach(function(k){ sn[k] = Lsn[k]; });
+    Object.keys(Rsn).forEach(function(k){ sn[k] = Math.max(sn[k] || 0, Rsn[k] || 0); });
+    out["kt_seen"] = JSON.stringify(sn);
+  }
+  /* 間違えた問題・フラグ：配列の和集合 */
+  ["kt_wrong", "kt_flags"].forEach(function(k){
+    if(has(localSnap, k) || has(remoteSnap, k)){
+      var seen = {}, arr = [];
+      syncParseArr(localSnap[k]).concat(syncParseArr(remoteSnap[k])).forEach(function(id){
+        if(!seen[id]){ seen[id] = true; arr.push(id); }
+      });
+      out[k] = JSON.stringify(arr);
+    }
+  });
+  /* 年度別スコア：記録時刻 at の新しい方 */
+  if(has(localSnap, "kt_year_scores") || has(remoteSnap, "kt_year_scores")){
+    var Ly = syncParseObj(localSnap["kt_year_scores"]), Ry = syncParseObj(remoteSnap["kt_year_scores"]);
+    var ys = {};
+    Object.keys(Ly).forEach(function(k){ ys[k] = Ly[k]; });
+    Object.keys(Ry).forEach(function(k){
+      if(!ys[k]){ ys[k] = Ry[k]; return; }
+      var lt = Date.parse((ys[k] && ys[k].at) || "") || 0;
+      var rt = Date.parse((Ry[k] && Ry[k].at) || "") || 0;
+      if(rt >= lt) ys[k] = Ry[k];
+    });
+    out["kt_year_scores"] = JSON.stringify(ys);
+  }
+  /* 起動カウンタ：大きい方 */
+  if(has(localSnap, "kt_launch") || has(remoteSnap, "kt_launch")){
+    out["kt_launch"] = String(Math.max(parseInt(localSnap["kt_launch"] || "0", 10) || 0, parseInt(remoteSnap["kt_launch"] || "0", 10) || 0));
+  }
+  /* 取り込み済み指紋：和集合（呼び出し側で今回分を追加する） */
+  if(has(localSnap, "kt_sync_merged") || has(remoteSnap, "kt_sync_merged")){
+    var mseen = {}, marr = [];
+    syncParseArr(localSnap["kt_sync_merged"]).concat(syncParseArr(remoteSnap["kt_sync_merged"])).forEach(function(f){
+      if(!mseen[f]){ mseen[f] = true; marr.push(f); }
+    });
+    out["kt_sync_merged"] = JSON.stringify(marr.slice(-50));
+  }
+  /* 進行中セッションと絞り込み設定は、この端末側を優先（無ければサーバー側） */
+  ["kt_progress", "kt_filter"].forEach(function(k){
+    if(has(localSnap, k)) out[k] = localSnap[k];
+    else if(has(remoteSnap, k)) out[k] = remoteSnap[k];
+  });
+  return out;
+}
+/* この端末の記録をサーバーへ送る。pinOverride を渡すと引き継ぎコードの
+   設定・変更として送る（oldPin には現在のコードが入る） */
+function syncPush(pinOverride){
+  if(syncUnsupported || !navigator.onLine || syncBusy) return Promise.resolve(false);
+  syncBusy = true;
+  var lmt = syncLocalLmt();
+  var curPin = lsGet("kt_sync_pin") || "";
+  var body = {
+    action: "sync_put",
+    copy: COPY_ID,
+    name: (lsGet("kt_name") || ""),
+    updatedAt: lmt,
+    pin: (typeof pinOverride === "string") ? pinOverride : curPin,
+    oldPin: (typeof pinOverride === "string" && pinOverride !== curPin) ? curPin : "",
+    data: syncSnapshot()
+  };
+  return fetch(CHECK_URL, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(body)
+  }).then(function(){
+    return syncMeta();
+  }).then(function(meta){
+    syncBusy = false;
+    if(meta && meta.status === "ok"){
+      if(meta.updatedAt === lmt){
+        lsSet("kt_sync_base", String(lmt));
+        syncSetStatus("同期済み");
+      }
+      return true;
+    }
+    if(meta && !meta.status) syncUnsupported = true;
+    return false;
+  }).catch(function(){ syncBusy = false; return false; });
+}
+/* 起動時・オンライン復帰時の照合：新しい方に合わせる */
+function syncBoot(){
+  if(syncUnsupported || !navigator.onLine) return;
+  syncDetectChange();
+  syncMeta().then(function(meta){
+    if(!meta) return;
+    if(!meta.status){ syncUnsupported = true; return; }
+    var lmt = syncLocalLmt();
+    if(meta.status === "not_found"){
+      if(Object.keys(syncSnapshot()).length) syncPush();
+      return;
+    }
+    if(meta.status === "ok"){
+      if(meta.updatedAt > lmt){
+        syncFetchData(COPY_ID, lsGet("kt_sync_pin") || "").then(function(res){
+          if(res && res.status === "ok" && res.data){
+            syncApplyData(res.data, res.updatedAt || meta.updatedAt);
+            syncReloadOnce(res.updatedAt || meta.updatedAt);
+          }
+        });
+      } else if(lmt > meta.updatedAt){
+        syncPush();
+      } else {
+        lsSet("kt_sync_base", String(lmt));
+        syncSetStatus("同期済み");
+      }
+    }
+  }).catch(function(){});
+}
+/* コピーIDを指定して記録を引き継ぐ（ゲート・ホーム共通）。
+   上書きではなくマージし、結果をサーバーへ送り返す。
+   onMsg にはユーザー向けの結果メッセージが渡る */
+function syncRestore(rawId, pin, onMsg){
+  var copyId = (rawId || "").replace(/^\s+|\s+$/g, "").toUpperCase();
+  pin = (pin || "").replace(/^\s+|\s+$/g, "");
+  if(!copyId){ onMsg("コピーIDを入力してください"); return; }
+  if(!navigator.onLine){ onMsg("オフラインのため引き継げません"); return; }
+  syncFetchData(copyId, pin).then(function(res){
+    if(!res || !res.status){ onMsg("引き継ぎに失敗しました"); return; }
+    if(res.status === "not_found"){ onMsg("そのIDの記録が見つかりませんでした"); return; }
+    if(res.status === "pin_required"){ onMsg("引き継ぎコードを入力してください"); return; }
+    if(res.status === "pin_ng"){ onMsg("引き継ぎコードが違います"); return; }
+    if(res.status === "ok" && res.data){
+      var remoteSnap = res.data;
+      var localSnap = syncSnapshot();
+      /* 二重計上防止の指紋は、累計系データ（成績・勉強時間）の内容
+         ハッシュで作る。同じ内容が別の時刻で送り返されても一致する */
+      var fingerprint = copyId + "#" + syncHashStr((remoteSnap["kt_stats"] || "") + "|" + (remoteSnap["kt_study"] || ""));
+      var lineage = syncParseArr(localSnap["kt_sync_merged"]);
+      /* 自分のIDの取り込み済み状態、または過去に加算済みの内容は、
+         累計系を加算しない */
+      var already = (copyId === COPY_ID && String(res.updatedAt || "") === (lsGet("kt_sync_base") || ""))
+        || lineage.indexOf(fingerprint) >= 0;
+      var merged = syncMergeSnapshots(localSnap, remoteSnap, { additive: !already });
+      if(lineage.indexOf(fingerprint) < 0){
+        lineage.push(fingerprint);
+        merged["kt_sync_merged"] = JSON.stringify(lineage.slice(-50));
+      }
+      if(pin) lsSet("kt_sync_pin", pin);
+      else { try{ localStorage.removeItem("kt_sync_pin"); }catch(e){} }
+      SYNC_KEYS.forEach(function(k){
+        try{
+          if(Object.prototype.hasOwnProperty.call(merged, k)) lsSet(k, merged[k]);
+          else localStorage.removeItem(k);
+        }catch(e){}
+      });
+      lsSet("kt_copyid", copyId);
+      COPY_ID = copyId;
+      /* マージ結果が引き継ぎ元と同一（新規端末へ写しただけ等）なら、
+         サーバーの状態をそのまま自分の同期点にして送り返さない */
+      var identical = true;
+      SYNC_KEYS.forEach(function(k){
+        if(k === "kt_sync_merged") return;
+        var mv = Object.prototype.hasOwnProperty.call(merged, k) ? merged[k] : null;
+        var rv = Object.prototype.hasOwnProperty.call(remoteSnap, k) ? remoteSnap[k] : null;
+        if(mv !== rv) identical = false;
+      });
+      var reloaded = false;
+      var go = function(){ if(!reloaded){ reloaded = true; try{ location.reload(); }catch(e){} } };
+      if(identical){
+        lsSet("kt_sync_lmt", String(res.updatedAt || Date.now()));
+        lsSet("kt_sync_base", String(res.updatedAt || Date.now()));
+        lsSet("kt_sync_hash", syncHashOf(syncSnapshot()));
+        go();
+      } else {
+        lsSet("kt_sync_lmt", String(Date.now()));
+        lsSet("kt_sync_hash", syncHashOf(syncSnapshot()));
+        /* マージ結果をサーバーへ送ってから再読み込みする（送信が
+           間に合わなくても、次回起動時の照合で自動的に送られる） */
+        syncPush().then(go);
+        setTimeout(go, 4000);
+      }
+      return;
+    }
+    onMsg("引き継ぎに失敗しました");
+  }).catch(function(){ onMsg("引き継ぎに失敗しました"); });
+}
+function syncSetPin(){
+  var inp = document.getElementById("syncPinSet");
+  var newPin = inp ? inp.value.replace(/^\s+|\s+$/g, "") : "";
+  if(!newPin){ syncSetStatus("引き継ぎコードを入力してください"); return; }
+  if(!navigator.onLine){ syncSetStatus("オフラインのため設定できませんでした"); return; }
+  syncMeta().then(function(meta){
+    if(meta && !meta.status){ syncUnsupported = true; syncSetStatus("同期に未対応のサーバーです"); return; }
+    if(meta && meta.status === "ok" && meta.updatedAt > syncLocalLmt()){
+      syncSetStatus("別の端末に新しい記録があります。先にそちらを取り込んでから設定してください");
+      return;
+    }
+    lsSet("kt_sync_lmt", String(Date.now()));
+    syncPush(newPin).then(function(){
+      return syncFetchData(COPY_ID, newPin);
+    }).then(function(res){
+      if(res && res.status === "ok"){
+        lsSet("kt_sync_pin", newPin);
+        if(inp) inp.value = "";
+        syncSetStatus("引き継ぎコードを設定しました");
+      } else {
+        syncSetStatus("引き継ぎコードを設定できませんでした");
+      }
+    }).catch(function(){ syncSetStatus("引き継ぎコードを設定できませんでした"); });
+  }).catch(function(){ syncSetStatus("引き継ぎコードを設定できませんでした"); });
+}
+function syncInit(){
+  var gBtn = document.getElementById("btnGateSync");
+  if(gBtn){
+    gBtn.addEventListener("click", function(){
+      var idEl = document.getElementById("gateSyncId");
+      var pinEl = document.getElementById("gateSyncPin");
+      var msgEl = document.getElementById("gateSyncMsg");
+      syncRestore(idEl ? idEl.value : "", pinEl ? pinEl.value : "", function(m){ if(msgEl) msgEl.textContent = m; });
+    });
+  }
+  var rBtn = document.getElementById("btnSyncRestore");
+  if(rBtn){
+    rBtn.addEventListener("click", function(){
+      var idEl = document.getElementById("syncIdIn");
+      var pinEl = document.getElementById("syncPinIn");
+      if(!idEl || !idEl.value.replace(/^\s+|\s+$/g, "")){ syncSetStatus("コピーIDを入力してください"); return; }
+      if(!window.confirm("この端末の記録と、入力したコピーIDの記録を統合します。よろしいですか？")) return;
+      syncRestore(idEl.value, pinEl ? pinEl.value : "", function(m){ syncSetStatus(m); });
+    });
+  }
+  var pBtn = document.getElementById("btnSyncPin");
+  if(pBtn) pBtn.addEventListener("click", syncSetPin);
+  syncBoot();
+  window.addEventListener("online", function(){ syncBoot(); });
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "hidden" && syncDetectChange()) syncPush();
+  });
+  window.addEventListener("pagehide", function(){ if(syncDetectChange()) syncPush(); });
+  setInterval(function(){
+    if(syncDetectChange()){
+      if(syncPushTimer) clearTimeout(syncPushTimer);
+      syncPushTimer = setTimeout(function(){ syncPush(); }, 2000);
+    }
+  }, 20000);
+}
+/* ================= SYNC ここまで ================= */
+
 
 /* ---- 初期化 ----
    UIの初期化を先に行い、1つ失敗しても他が巻き添えにならないよう個別にガードする。
@@ -3824,6 +4264,7 @@ try{ renderCow(); }catch(e){}
   checkEnabled();
   flushQueue();
   window.addEventListener("online", function(){ checkEnabled(); flushQueue(); });
+  try{ syncInit(); }catch(e){}
 })();
 
 }
