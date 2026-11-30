@@ -258,6 +258,7 @@
   .hl-sw.b{background:#AEE3F5}
   .hl-sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
   .hl-clear{min-height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink-2);font-size:12.5px;font-weight:700;cursor:pointer}
+  .hl-clear.armed{background:var(--ng-bg);color:var(--ng);border-color:var(--ng)}
   .hl-hint{font-size:11.5px;color:var(--ink-2);line-height:1.5}
   .exp-text{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
   mark.hl{border-radius:3px;padding:0 1px;color:inherit;cursor:pointer}
@@ -2114,11 +2115,28 @@ function bindHlBar(container, q){
   var bar = container.querySelector(".hl-bar");
   if(!bar) return;
   var clear = bar.querySelector(".hl-clear");
-  if(clear) clear.addEventListener("click", function(){
-    saveHighlights(q.id, []);
-    refreshHl(container, q);
-    showToast("この問題のマーカーをすべて消しました");
-  });
+  if(clear){
+    /* 全消去は誤タップ防止のため2段階確認（本番形式の「もう一度押すと〜」方式に合わせる）：
+       1回目はボタンの表示を変えるだけで消さず、3秒以内にもう一度押したら消去する */
+    var armed = false, armTimer = null;
+    clear.addEventListener("click", function(){
+      if(!armed){
+        armed = true;
+        clear.textContent = "もう一度押すとすべて消します";
+        clear.classList.add("armed");
+        armTimer = setTimeout(function(){
+          armed = false;
+          clear.classList.remove("armed");
+          clear.textContent = "全消去（" + getHighlights(q.id).length + "）";
+        }, 3000);
+        return;
+      }
+      if(armTimer) clearTimeout(armTimer);
+      saveHighlights(q.id, []);
+      refreshHl(container, q);
+      showToast("この問題のマーカーをすべて消しました");
+    });
+  }
 }
 function hlSelOffsets(span){
   var sel = window.getSelection();
