@@ -1,7 +1,11 @@
 /* 国家試験対策アプリ Web版 Service Worker
-キャッシュは2つに分け、どちらも世代付きの名前で運用する：
+キャッシュは3つに分け、本体用・データ用は世代付きの名前で運用する：
 - 本体用キャッシュ（CORE_CACHE）：index.html などアプリ本体用。
 - データ用キャッシュ（DATA_CACHE）：問題データ（data/*.json。正解・解説もこの中）専用。
+- 資料用キャッシュ（MATERIALS_CACHE）：資料PDF（materials/*.pdf）専用。
+  世代は付けず、本体・データの世代が上がっても削除しない（PDFはファイル名が
+  変わらない限り内容が変わらない前提。差し替えるときはファイル名も変える）。
+  開いたPDFからキャッシュされ、次回からはオフラインでも開ける。
 
 
 - 本体（index.html 等）だけを更新して push するときは、CORE_CACHE の世代だけを上げる。
@@ -16,8 +20,9 @@
 オフライン時のみキャッシュを返す）。問題データは cache-first。
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
-var CORE_CACHE = "kt-core-v22";
+var CORE_CACHE = "kt-core-v23";
 var DATA_CACHE = "kt-data-v11";
+var MATERIALS_CACHE = "kt-materials-v1";
 var LEGACY_CACHE = "kt-web-v1";
 var CORE_FILES = [
 "./",
@@ -29,6 +34,10 @@ var CORE_FILES = [
 
 function isDataPath(pathname) {
 return pathname.indexOf("/data/") >= 0 && pathname.slice(-5) === ".json";
+}
+
+function isMaterialsPath(pathname) {
+return pathname.indexOf("/materials/") >= 0 && pathname.slice(-4) === ".pdf";
 }
 
 self.addEventListener("install", function (e) {
@@ -65,10 +74,11 @@ return null;
 });
 }
 return migrate.then(function () {
-/* 現在の本体用・データ用以外のキャッシュ（旧世代含む）はすべて削除する。
-データ世代が同じ間は DATA_CACHE は keys に残り、削除対象にならない。 */
+/* 現在の本体用・データ用・資料用以外のキャッシュ（旧世代含む）はすべて削除する。
+データ世代が同じ間は DATA_CACHE は keys に残り、削除対象にならない。
+資料用キャッシュは世代を持たず、常に残す。 */
 return Promise.all(keys.map(function (k) {
-if (k!== CORE_CACHE && k!== DATA_CACHE) return caches.delete(k);
+if (k!== CORE_CACHE && k!== DATA_CACHE && k!== MATERIALS_CACHE) return caches.delete(k);
 return null;
 }));
 });
@@ -94,6 +104,21 @@ if (isDataPath(pathname)) {
 /* 問題データはデータ用キャッシュで cache-first */
 e.respondWith(
 caches.open(DATA_CACHE).then(function (cache) {
+return cache.match(e.request, { ignoreSearch: true}).then(function (hit) {
+if (hit) return hit;
+return fetch(e.request).then(function (res) {
+if (res && res.ok) cache.put(e.request, res.clone());
+return res;
+});
+});
+})
+);
+return;
+}
+if (isMaterialsPath(pathname)) {
+/* 資料PDFは資料用キャッシュで cache-first（一度開けばオフラインでも開ける） */
+e.respondWith(
+caches.open(MATERIALS_CACHE).then(function (cache) {
 return cache.match(e.request, { ignoreSearch: true}).then(function (hit) {
 if (hit) return hit;
 return fetch(e.request).then(function (res) {
