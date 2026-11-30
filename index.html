@@ -1924,15 +1924,37 @@ function bindMemoEditor(root, q){
 /* ================= 問題文・解説の改行整形（表示レイヤーのみ。バンクデータは書き換えない） =================
    改行のうち、直前が文末（。！？。閉じ括弧が続く場合も文末扱い）でも列挙の区切りでもないものは
    改行を取り除いて文をつなげる。空行（段落区切り）と、行頭が ・／数字／a.〜e.／○／× などで
-   始まる列挙行の改行は残す。computeReflow は整形前後の文字オフセット対応表も返す
-   （解説ハイライトの保存オフセットは整形前のテキスト基準なので、表示時に変換する）。 */
+   始まる列挙行の改行は残す。さらに、前後空白を除いて30字以内の短い行が6行以上連続する区間は
+   表・リスト形式（表のセルが1行ずつに分解されている等）とみなし、その区間内の改行はすべて残す
+   （セルごとの改行を潰すと意味が変わって読めなくなるため）。computeReflow は整形前後の
+   文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
+   表示時に変換する）。 */
 function computeReflow(raw){
   raw = String(raw == null ? "" : raw);
   var lines = raw.split("\n");
+  /* 表・リスト形式の区間検出：短い行（前後空白を除いて30字以内）が6行以上連続したら、
+     その区間の行はすべて「表形式」として改行を保持する。 */
+  var inTable = [];
+  (function(){
+    var runStart = -1;
+    function flush(end){
+      if(runStart >= 0 && end - runStart >= 6){
+        for(var x = runStart; x < end; x++) inTable[x] = true;
+      }
+      runStart = -1;
+    }
+    for(var i = 0; i < lines.length; i++){
+      var t = lines[i].replace(/^\s+|\s+$/g, "");
+      if(t !== "" && t.length <= 30){ if(runStart < 0) runStart = i; }
+      else flush(i);
+    }
+    flush(lines.length);
+  })();
   var keep = [];
   for(var i = 0; i < lines.length - 1; i++){
     var curT = lines[i].replace(/\s+$/, ""), nxtT = lines[i + 1].replace(/^\s+/, "");
     var join = true;
+    if(inTable[i] && inTable[i + 1]) join = false;
     if(curT === "" || nxtT === "") join = false;
     else if(/[。！？][」』）)】]*$/.test(curT)) join = false;
     else if(/^[・●○×※①②③④⑤⑥⑦⑧⑨⑩]/.test(nxtT)) join = false;
