@@ -968,6 +968,115 @@ function advanceBlockReview(){
   if(nextIdx >= session.queue.length){ renderFinish(); }
   else { session.idx = nextIdx; renderQuestion(); }
 }
+/* ================= F5（2026-11-30）：連問ブロック内の「前の設問に戻る」 =================
+   ブロックの解説を見る前なら、同じブロック内の前の設問に戻って回答を見直し・変更できる。
+   そのためブロック内の回答は、ブロック全問の回答がそろうまで記録せず session.deferred に
+   pending として保持し、そろった時点でまとめて記録する（commitBlockAnswers）。
+   途中で中断・破棄された場合は flushInterrupted が pending を記録してから処理するので、
+   回答が記録されないまま消えることはない。pending でない deferred は記録済みの回答
+   （旧バージョンで保存された続きや、中断を挟んで記録された回答）で、変更した場合は
+   reviseRecordedAnswer が旧記録を取り消して新しい回答で記録し直す。 */
+function blockNavState(q){
+  if(!session || session.blockReview || !deferEnabled()) return null;
+  var members = blockMembersInQueue(q);
+  if(!members) return null;
+  var pos = members.map(function(m){ return m.id; }).indexOf(q.id);
+  if(pos < 0) return null;
+  return { members:members, pos:pos };
+}
+function commitPendingEntry(q, entry){
+  var pickedArr = Array.isArray(entry.picked) ? entry.picked.slice() : [entry.picked];
+  var multi = isMulti(q);
+  var correct = !!entry.correct;
+  answerLog.unshift({ qId:q.id, correct:correct, subject:q.subject, year:q.year, theme:(q.section+" 問"+q.qnum), picked:(multi ? pickedArr : pickedArr[0]), at:new Date() });
+  recordCumStats(q, correct);
+  recordSeen(q.id);
+  updateWrong(q.id, correct);
+  updateCow(q.id, correct);
+  srsOnAnswer(q.id, correct);
+  session.answers.push({ subject:q.subject, correct:correct });
+  delete entry.pending;
+}
+/* ブロックの連続正解を、ブロック開始時点の値から最終回答で再生する */
+function replayBlockStreak(members){
+  if(!session || session.streakAtBlockStart == null) return;
+  streak = session.streakAtBlockStart;
+  members.forEach(function(m){
+    var de = deferredFor(m.id);
+    if(!de) return;
+    if(de.correct){ streak++; if(streak > maxStreak) maxStreak = streak; }
+    else streak = 0;
+  });
+}
+function commitBlockAnswers(members){
+  if(!session || !session.deferred) return;
+  var anyPending = false;
+  members.forEach(function(m){
+    var e = session.deferred[m.id];
+    if(e && e.pending){ commitPendingEntry(m, e); anyPending = true; }
+  });
+  if(anyPending) replayBlockStreak(members);
+  updateStreakPill();
+}
+/* セッション内の pending なブロック回答をすべて記録する（中断・破棄の前に呼ばれる） */
+function commitAllPendingDeferred(){
+  if(!session || !session.deferred) return;
+  var doneBlocks = {};
+  session.queue.slice().forEach(function(id){
+    var e = session.deferred[id];
+    if(!e || !e.pending) return;
+    var bi = BLOCK_OF[id];
+    if(bi == null){
+      var q = null;
+      for(var i = 0; i < QUESTIONS.length; i++){ if(QUESTIONS[i].id === id){ q = QUESTIONS[i]; break; } }
+      if(q) commitPendingEntry(q, e);
+      return;
+    }
+    if(doneBlocks[bi]) return;
+    doneBlocks[bi] = 1;
+    var members = blockMembersInQueue({ id:id });
+    if(members) commitBlockAnswers(members);
+  });
+}
+/* 記録済みのブロック回答を変更したとき：旧記録を取り消し、新しい回答で記録し直す */
+function reviseRecordedAnswer(q, oldEntry, pickedArr, correct){
+  var oldCorrect = !!oldEntry.correct;
+  var multi = isMulti(q);
+  for(var i = 0; i < answerLog.length; i++){
+    if(answerLog[i].qId === q.id){
+      answerLog[i].correct = correct;
+      answerLog[i].picked = multi ? pickedArr.slice() : pickedArr[0];
+      break;
+    }
+  }
+  unrecordCumStats(q, oldCorrect);
+  recordCumStats(q, correct);
+  var m = loadCow();
+  var cur = (typeof m[q.id] === "number") ? m[q.id] : 0;
+  cur += oldCorrect ? -1 : 1;
+  if(cur > 2) cur = 2;
+  if(cur < -2) cur = -2;
+  cur += correct ? 1 : -1;
+  if(cur > 2) cur = 2;
+  if(cur < -2) cur = -2;
+  if(cur === 0) delete m[q.id]; else m[q.id] = cur;
+  saveCow(m);
+  updateWrong(q.id, correct);
+  if(oldCorrect && !correct){
+    srsOnAnswer(q.id, false);
+  } else if(!oldCorrect && correct){
+    var map = loadEval();
+    var e = map[q.id];
+    if(e && e.lv === 0 && e.st === 0 && e.nl === LAUNCH_NO + 1){ delete map[q.id]; saveEval(map); }
+  }
+  if(oldCorrect !== correct){
+    for(var j = 0; j < session.answers.length; j++){
+      var a = session.answers[j];
+      if(a.subject === q.subject && a.correct === oldCorrect){ a.correct = correct; break; }
+    }
+  }
+}
+
 /* 復元時に、未回答部分（fromIdx 以降）だけ連問ブロックの並びを整える（回答済みの履歴には触れない） */
 function repairQueueTail(queue, fromIdx){
   var head = queue.slice(0, fromIdx);
@@ -1058,6 +1167,19 @@ function recordCumStats(q, correct){
     if(!yr){ yr = { total:0, correct:0 }; cumStats.years[q.year] = yr; }
     yr.total++;
     if(correct) yr.correct++;
+  }
+  saveStats(cumStats);
+}
+/* recordCumStats の取り消し（連問の回答変更で、記録済みの旧回答を取り消すときに使う） */
+function unrecordCumStats(q, correct){
+  cumStats.total--;
+  if(correct) cumStats.correct--;
+  var key = q.subject + "||" + (q.theme || "その他");
+  var u = cumStats.units[key];
+  if(u){ u.total--; if(correct) u.correct--; if(u.total <= 0) delete cumStats.units[key]; }
+  if(cumStats.years && q.year){
+    var yr = cumStats.years[q.year];
+    if(yr){ yr.total--; if(correct) yr.correct--; if(yr.total <= 0) delete cumStats.years[q.year]; }
   }
   saveStats(cumStats);
 }
@@ -2864,6 +2986,55 @@ function renderQuestion(){
       });
     });
   })();
+  /* F5：連問ブロック内では、解説を見る前なら前の設問に戻って回答を変更できる。
+     回答済みの設問には前の回答を表示し、そのまま選び直せる */
+  (function(){
+    var nav = blockNavState(q);
+    if(!nav) return;
+    var ent = session.deferred ? session.deferred[q.id] : null;
+    if(ent){
+      var entPicked = Array.isArray(ent.picked) ? ent.picked : [ent.picked];
+      if(multi){
+        session.picked = entPicked.slice();
+        document.querySelectorAll(".choice").forEach(function(btn){
+          var ci = parseInt(btn.getAttribute("data-i"), 10);
+          if(session.picked.indexOf(ci) >= 0){ btn.classList.add("selected"); btn.setAttribute("aria-pressed", "true"); }
+        });
+        var hintN = document.getElementById("multiHint");
+        if(hintN) hintN.textContent = session.picked.length + " / " + need + " 選択中";
+        var cbN = document.getElementById("btnConfirm");
+        if(cbN) cbN.disabled = session.picked.length !== need;
+      } else {
+        document.querySelectorAll(".choice").forEach(function(btn){
+          var ci = parseInt(btn.getAttribute("data-i"), 10);
+          if(entPicked.indexOf(ci) >= 0) btn.classList.add("selected");
+        });
+      }
+    }
+    var slot = document.getElementById("nextSlot");
+    if(!slot) return;
+    var navHtml = "";
+    if(nav.pos > 0) navHtml += '<button type="button" class="btn secondary" id="btnBlockBack">前の設問に戻る</button>';
+    if(ent && nav.pos < nav.members.length - 1) navHtml += '<button type="button" class="btn" id="btnBlockFwd">次の設問へ</button>';
+    if(ent && nav.pos === nav.members.length - 1) navHtml += '<button type="button" class="btn" id="btnBlockReviewGo">解説を見る</button>';
+    slot.innerHTML = navHtml;
+    var backBtn = document.getElementById("btnBlockBack");
+    if(backBtn) backBtn.addEventListener("click", function(){
+      session.idx = session.queue.indexOf(nav.members[nav.pos - 1].id);
+      renderQuestion();
+    });
+    var fwdBtn = document.getElementById("btnBlockFwd");
+    if(fwdBtn) fwdBtn.addEventListener("click", function(){
+      session.idx = session.queue.indexOf(nav.members[nav.pos + 1].id);
+      renderQuestion();
+    });
+    var revBtn = document.getElementById("btnBlockReviewGo");
+    if(revBtn) revBtn.addEventListener("click", function(){
+      commitBlockAnswers(nav.members);
+      saveProgress();
+      enterBlockReview(nav.members);
+    });
+  })();
   document.getElementById("btnQuit").addEventListener("click", function(){
     var isSrs = !!(session && session.meta && session.meta.kind === "srs");
     flushInterrupted();
@@ -2891,6 +3062,40 @@ function answer(picked){
     partial = pickedArr.some(function(i){ return answerIdxs(q).indexOf(i) >= 0; })
       && pickedArr.length === answerIdxs(q).length;
   }
+  /* F5：連問ブロック内（解説を見る前）では、回答をその場で記録せず pending として保持し、
+     前の設問に戻って変更できるようにする。記録はブロック完了時（または中断時）にまとめて行う。
+     F4 の「ブロック内では解説を出さない・連続正解の音を鳴らさない」はそのまま維持する */
+  var blkMembers = deferEnabled() ? blockMembersInQueue(q) : null;
+  var blkPos = -1;
+  if(blkMembers){
+    blkPos = blkMembers.map(function(m){ return m.id; }).indexOf(q.id);
+    var othersHave = blkMembers.some(function(m){ return m.id !== q.id && !!deferredFor(m.id); });
+    if(blkPos === blkMembers.length - 1 && !othersHave) blkMembers = null; /* 相方の結果が無い最後の1問は従来どおり即記録＋解説表示 */
+  }
+  if(blkMembers){
+    if(!session.deferred) session.deferred = {};
+    if(blkPos === 0 && session.streakAtBlockStart == null) session.streakAtBlockStart = streak;
+    var prevEntry = session.deferred[q.id] || null;
+    if(prevEntry && !prevEntry.pending){
+      reviseRecordedAnswer(q, prevEntry, pickedArr, correct);
+      session.deferred[q.id] = { picked:pickedArr, correct:correct, partial:partial };
+      replayBlockStreak(blkMembers);
+    } else {
+      session.deferred[q.id] = { picked:pickedArr, correct:correct, partial:partial, pending:true };
+    }
+    session.lastAnswer = { picked:pickedArr, correct:correct };
+    updateStreakPill();
+    if(blkPos < blkMembers.length - 1){
+      saveProgress();
+      session.idx = session.queue.indexOf(blkMembers[blkPos + 1].id);
+      renderQuestion();
+      return;
+    }
+    commitBlockAnswers(blkMembers);
+    saveProgress();
+    enterBlockReview(blkMembers);
+    return;
+  }
   answerLog.unshift({ qId:q.id, correct:correct, subject:q.subject, year:q.year, theme:(q.section+" 問"+q.qnum), picked:(multi ? pickedArr : pickedArr[0]), at:new Date() });
   recordCumStats(q, correct);
   recordSeen(q.id);
@@ -2899,40 +3104,15 @@ function answer(picked){
   var srsInfo = srsOnAnswer(q.id, correct);
   session.answers.push({ subject:q.subject, correct:correct });
   session.lastAnswer = { picked:pickedArr, correct:correct };
-  var streakBefore = streak;
   if(correct){
     streak++;
     if(streak > maxStreak) maxStreak = streak;
+    var milestone = milestoneForStreak(streak);
+    if(milestone && soundEnabled) playAnimalSound(audioCtxRef, milestone.kind);
   } else {
     streak = 0;
   }
-  /* F4：連問ブロックは全問に答えるまで解説を出さない（1問目の解説で次の答えが割れるのを防ぐ）。
-     記録・成績・牛・SRS は従来どおり回答時点で共通処理済み。連続正解の音も、答えが割れるのでブロック内では鳴らさない */
-  var blkMembers = deferEnabled() ? blockMembersInQueue(q) : null;
-  var blkPos = -1, blkHasDeferred = false;
-  if(blkMembers){
-    blkPos = blkMembers.map(function(m){ return m.id; }).indexOf(q.id);
-    blkHasDeferred = blkMembers.some(function(m){ return m.id !== q.id && session.deferred && session.deferred[m.id]; });
-    if(!session.deferred) session.deferred = {};
-    if(blkPos === 0) session.streakAtBlockStart = streakBefore;
-    session.deferred[q.id] = { picked:pickedArr, correct:correct, partial:partial };
-  }
-  if(correct && !blkMembers){
-    var milestone = milestoneForStreak(streak);
-    if(milestone && soundEnabled) playAnimalSound(audioCtxRef, milestone.kind);
-  }
   updateStreakPill();
-  if(blkMembers && blkPos >= 0 && blkPos < blkMembers.length - 1){
-    saveProgress();
-    session.idx++;
-    renderQuestion();
-    return;
-  }
-  if(blkMembers && blkPos === blkMembers.length - 1 && blkHasDeferred){
-    saveProgress();
-    enterBlockReview(blkMembers);
-    return;
-  }
   var confirmBtn = document.getElementById("btnConfirm");
   if(confirmBtn) confirmBtn.disabled = true;
   document.querySelectorAll(".choice").forEach(function(btn, i){
@@ -3001,7 +3181,7 @@ function renderFinish(){
   checkpointSessionTime();
   checkStudyMilestone();
   /* 見直し（チェックした問題）と間違えた問題だけのセッションは、復習扱いとして成績送信しない */
-  if(!session.reported && !(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs"))){ session.reported = true; enqueueReport(buildSessionReport(true)); }
+  if(!session.reported && !(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs"))){ session.reported = true; try{ enqueueReport(buildSessionReport(true)); }catch(e){} }
 }
 
 /* ================= 演習の途中経過の保存・再開（端末内： kt_progress） =================
@@ -3035,7 +3215,7 @@ function loadProgress(){
         try{
           if(!d.reported && d.answers && d.answers.length){
             var keepSession = session;
-            session = { queue: d.queue, idx: d.idx, label: d.label, meta: d.meta || null, locked: false, answers: d.answers || [], startedAt: 0, reported: false, finished: false, filterSuffix: d.filterSuffix || "" };
+            session = { queue: d.queue, idx: d.idx, label: d.label, meta: d.meta || null, locked: false, answers: d.answers || [], startedAt: 0, reported: false, finished: false, filterSuffix: d.filterSuffix || "", deferred: d.deferred || null };
             flushInterrupted();
             session = keepSession;
           }
@@ -3074,7 +3254,7 @@ function renderResumeBanner(){
     if(!(session && !session.finished)){
       var saved = loadProgress();
       if(saved){
-        session = { queue:saved.queue, idx:saved.idx, label:saved.label, meta:saved.meta || null, locked:false, answers:saved.answers || [], startedAt:Date.now(), reported:!!saved.reported, finished:false };
+        session = { queue:saved.queue, idx:saved.idx, label:saved.label, meta:saved.meta || null, locked:false, answers:saved.answers || [], startedAt:Date.now(), reported:!!saved.reported, finished:false, deferred: saved.deferred || null };
         flushInterrupted();
         session = null;
       }
@@ -3432,12 +3612,14 @@ function reportModeForSession(completed){
   return session ? session.label : "";
 }
 function flushInterrupted(){
+  /* F5：ブロック途中で中断・破棄されても、pending のブロック回答は先に記録してから処理する */
+  commitAllPendingDeferred();
   if(session && !session.finished) checkpointSessionTime();
   checkStudyMilestone();
   if(session && session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs")){ session.reported = true; return; }
   if(session && !session.reported && !session.finished && session.answers && session.answers.length>0){
     session.reported = true;
-    enqueueReport(buildSessionReport(false));
+    try{ enqueueReport(buildSessionReport(false)); }catch(e){}
   }
 }
 function buildSessionReport(completed){
@@ -3792,7 +3974,7 @@ function f3FinishExam(timeout){
   checkpointSessionTime();
   checkStudyMilestone();
   session.reported = true;
-  enqueueReport(buildSessionReport(true));
+  try{ enqueueReport(buildSessionReport(true)); }catch(e){}
   var result = { year: ex.year, list: ex.list, picks: ex.picks, marks: ex.marks, answers: answers, timeout: !!timeout };
   f3Exam = null;
   f3RenderExamResult(result);
