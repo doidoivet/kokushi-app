@@ -61,6 +61,16 @@
   }
   .badge-usb svg{flex:none}
   .sample-note{font-size:12.5px;color:var(--ink-2);background:var(--amber-soft);border:1px solid #EED9A8;color:#7A5A12;padding:7px 12px;border-radius:999px;font-weight:600}
+  .materials-btn{font-size:12.5px;font-weight:700;color:var(--ink);background:var(--card);border:1.5px solid var(--line);padding:7px 14px;border-radius:999px}
+  .materials-btn:hover{border-color:#C9BFA6}
+  .materials-modal{position:fixed;inset:0;z-index:55;background:rgba(46,44,38,.45);display:none;align-items:flex-start;justify-content:center;padding:24px}
+  .materials-modal.show{display:flex}
+  .materials-card{background:var(--card);border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:var(--shadow);margin-top:6vh}
+  .materials-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .materials-title{font-size:17px;font-weight:800}
+  .materials-close{font-size:20px;line-height:1;background:none;border:none;color:var(--ink-2);padding:4px 8px}
+  .materials-list{display:flex;flex-direction:column;gap:10px}
+  .materials-list a{text-decoration:none;color:inherit}
     .boot-warn{background:var(--amber-soft);border:1.5px solid #E3B64F;border-radius:14px;padding:14px 16px;margin:0 0 16px}
   .boot-warn-title{margin:0 0 4px;font-weight:800;font-size:16px;color:#7A5A12}
   .boot-warn-body{margin:0;font-size:14px;color:#7A5A12;line-height:1.6}
@@ -484,6 +494,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <header class="top">
     <div class="top-row">
       <span class="sample-note">収録：14年度分 全4,007問</span>
+      <button class="materials-btn" id="btnMaterials" type="button">資料</button>
     </div>
     <h1>獣医師国家試験<br />対策アプリ</h1>
     <p class="lead">5択問題を解くと、その場で正解と解説が見られます。年度別やランダムなど8つのモードで解けて、間違えた問題・自己評価した問題の解き直し、メモ、途中からの再開もできます。</p>
@@ -614,15 +625,9 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       <button type="button" class="mode-head" id="modeHead9" aria-expanded="false" aria-controls="modeBody9"><span class="sec-num">10</span><span class="mode-title">端末引き継ぎ</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody9" hidden>
         <p class="desc" id="syncStatus" style="margin:0 0 10px"></p>
-        <p class="desc sync-label">引き継ぎコードの設定</p>
-        <div class="f3-search-row">
-          <input type="password" id="syncPinSet" placeholder="引き継ぎコード" autocomplete="off" />
-          <button type="button" class="btn" id="btnSyncPin">設定する</button>
-        </div>
-        <p class="desc sync-label" style="margin-top:14px">ほかの端末の記録を引き継ぐ</p>
+        <p class="desc sync-label">ほかの端末の記録を引き継ぐ</p>
         <div class="f3-search-row">
           <input type="text" id="syncIdIn" placeholder="コピーID" autocomplete="off" />
-          <input type="password" id="syncPinIn" placeholder="引き継ぎコード（設定している場合）" autocomplete="off" />
         </div>
         <button type="button" class="btn secondary sync-full" id="btnSyncRestore">引き継ぐ</button>
       </div>
@@ -693,11 +698,17 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <div class="gate-sync">
       <p class="gate-sync-or">または</p>
       <input type="text" id="gateSyncId" placeholder="コピーID" autocomplete="off" />
-      <input type="password" id="gateSyncPin" placeholder="引き継ぎコード（設定している場合）" autocomplete="off" />
       <button class="btn secondary" id="btnGateSync" type="button">コピーIDで引き継ぐ</button>
       <p class="gate-sync-msg" id="gateSyncMsg"></p>
     </div>
 
+  </div>
+</div>
+
+<div class="materials-modal" id="materialsModal" role="dialog" aria-label="資料">
+  <div class="materials-card">
+    <div class="materials-head"><span class="materials-title">資料</span><button type="button" class="materials-close" id="btnMaterialsClose" aria-label="閉じる">×</button></div>
+    <div class="materials-list" id="materialsList"></div>
   </div>
 </div>
 
@@ -2797,6 +2808,34 @@ function checkpointSessionTime(){
   session.startedAt = Date.now();
   if(elapsed >= 5) addStudySeconds(elapsed);
 }
+/* ================= 資料 =================
+   資料を追加するときは、PDFを置いて（リンク版は materials/ フォルダ）
+   下の MATERIALS に1行足すだけでよい。 */
+var MATERIALS_BASE = "materials/";
+var MATERIALS = [
+  { title: "培地まとめ", file: "culture-media.pdf" },
+  { title: "ホルモン1ページまとめ", file: "hormones.pdf" }
+];
+function initMaterials(){
+  var btn = document.getElementById("btnMaterials");
+  var modal = document.getElementById("materialsModal");
+  var list = document.getElementById("materialsList");
+  if(!btn || !modal || !list) return;
+  MATERIALS.forEach(function(m){
+    var a = document.createElement("a");
+    a.className = "theme-row";
+    a.href = MATERIALS_BASE + m.file;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.innerHTML = '<span class="tt">' + m.title + '</span><span class="pill">PDF</span>';
+    list.appendChild(a);
+  });
+  btn.addEventListener("click", function(){ modal.classList.add("show"); });
+  var close = document.getElementById("btnMaterialsClose");
+  if(close) close.addEventListener("click", function(){ modal.classList.remove("show"); });
+  modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
+}
+
 function initStudy(){
   /* 旧バージョンで手動タイマーが計測中のまま残っていた場合、その経過分を累計へ引き継いでからタイマー状態を消す（記録済みの累計は消さない） */
   try{
@@ -4215,9 +4254,9 @@ try{ f3Init(); }catch(e){}
        マージ結果が引き継ぎ元と同一ならサーバーへは送り返さない。
      ・名前は引き継いだID側を採用する。
      マージ結果はサーバーへ送り返し、以後は通常同期で行き渡る。
-   - 引き継ぎコード（PIN）を設定したコピーでは、サーバー側で
-     コードのハッシュと照合し、一致しない限り記録を返さない。
-     コード自体がクライアントへ返ることはない。
+   - 引き継ぎはコピーIDだけで行う（2026-11-30 変更：引き継ぎ
+     コード（PIN）の照合・設定は廃止。サーバー側に残っている
+     コードのハッシュは照合には使われない）。
    - サーバーが同期に未対応（旧デプロイ）の場合は、status を
      含まない応答を見て同期だけを静かに無効化する。通常の
      成績送信・無効化チェックには一切影響しない。
@@ -4270,10 +4309,8 @@ function syncGetJson(url){
 function syncMeta(){
   return syncGetJson(CHECK_URL + "?sync=meta&copy=" + encodeURIComponent(COPY_ID));
 }
-function syncFetchData(copyId, pin){
-  var u = CHECK_URL + "?sync=get&copy=" + encodeURIComponent(copyId);
-  if(pin) u += "&pin=" + encodeURIComponent(pin);
-  return syncGetJson(u);
+function syncFetchData(copyId){
+  return syncGetJson(CHECK_URL + "?sync=get&copy=" + encodeURIComponent(copyId));
 }
 /* サーバーの記録一式でこの端末の記録を置き換える（通常同期用） */
 function syncApplyData(data, updatedAt){
@@ -4399,20 +4436,16 @@ function syncMergeSnapshots(localSnap, remoteSnap, opts){
   });
   return out;
 }
-/* この端末の記録をサーバーへ送る。pinOverride を渡すと引き継ぎコードの
-   設定・変更として送る（oldPin には現在のコードが入る） */
-function syncPush(pinOverride){
+/* この端末の記録をサーバーへ送る */
+function syncPush(){
   if(syncUnsupported || !navigator.onLine || syncBusy) return Promise.resolve(false);
   syncBusy = true;
   var lmt = syncLocalLmt();
-  var curPin = lsGet("kt_sync_pin") || "";
   var body = {
     action: "sync_put",
     copy: COPY_ID,
     name: (lsGet("kt_name") || ""),
     updatedAt: lmt,
-    pin: (typeof pinOverride === "string") ? pinOverride : curPin,
-    oldPin: (typeof pinOverride === "string" && pinOverride !== curPin) ? curPin : "",
     data: syncSnapshot()
   };
   return fetch(CHECK_URL, {
@@ -4449,7 +4482,7 @@ function syncBoot(){
     }
     if(meta.status === "ok"){
       if(meta.updatedAt > lmt){
-        syncFetchData(COPY_ID, lsGet("kt_sync_pin") || "").then(function(res){
+        syncFetchData(COPY_ID).then(function(res){
           if(res && res.status === "ok" && res.data){
             syncApplyData(res.data, res.updatedAt || meta.updatedAt);
             syncReloadOnce(res.updatedAt || meta.updatedAt);
@@ -4467,16 +4500,13 @@ function syncBoot(){
 /* コピーIDを指定して記録を引き継ぐ（ゲート・ホーム共通）。
    上書きではなくマージし、結果をサーバーへ送り返す。
    onMsg にはユーザー向けの結果メッセージが渡る */
-function syncRestore(rawId, pin, onMsg){
+function syncRestore(rawId, onMsg){
   var copyId = (rawId || "").replace(/^\s+|\s+$/g, "").toUpperCase();
-  pin = (pin || "").replace(/^\s+|\s+$/g, "");
   if(!copyId){ onMsg("コピーIDを入力してください"); return; }
   if(!navigator.onLine){ onMsg("オフラインのため引き継げません"); return; }
-  syncFetchData(copyId, pin).then(function(res){
+  syncFetchData(copyId).then(function(res){
     if(!res || !res.status){ onMsg("引き継ぎに失敗しました"); return; }
     if(res.status === "not_found"){ onMsg("そのIDの記録が見つかりませんでした"); return; }
-    if(res.status === "pin_required"){ onMsg("引き継ぎコードを入力してください"); return; }
-    if(res.status === "pin_ng"){ onMsg("引き継ぎコードが違います"); return; }
     if(res.status === "ok" && res.data){
       var remoteSnap = res.data;
       var localSnap = syncSnapshot();
@@ -4493,8 +4523,6 @@ function syncRestore(rawId, pin, onMsg){
         lineage.push(fingerprint);
         merged["kt_sync_merged"] = JSON.stringify(lineage.slice(-50));
       }
-      if(pin) lsSet("kt_sync_pin", pin);
-      else { try{ localStorage.removeItem("kt_sync_pin"); }catch(e){} }
       SYNC_KEYS.forEach(function(k){
         try{
           if(Object.prototype.hasOwnProperty.call(merged, k)) lsSet(k, merged[k]);
@@ -4532,53 +4560,25 @@ function syncRestore(rawId, pin, onMsg){
     onMsg("引き継ぎに失敗しました");
   }).catch(function(){ onMsg("引き継ぎに失敗しました"); });
 }
-function syncSetPin(){
-  var inp = document.getElementById("syncPinSet");
-  var newPin = inp ? inp.value.replace(/^\s+|\s+$/g, "") : "";
-  if(!newPin){ syncSetStatus("引き継ぎコードを入力してください"); return; }
-  if(!navigator.onLine){ syncSetStatus("オフラインのため設定できませんでした"); return; }
-  syncMeta().then(function(meta){
-    if(meta && !meta.status){ syncUnsupported = true; syncSetStatus("同期に未対応のサーバーです"); return; }
-    if(meta && meta.status === "ok" && meta.updatedAt > syncLocalLmt()){
-      syncSetStatus("別の端末に新しい記録があります。先にそちらを取り込んでから設定してください");
-      return;
-    }
-    lsSet("kt_sync_lmt", String(Date.now()));
-    syncPush(newPin).then(function(){
-      return syncFetchData(COPY_ID, newPin);
-    }).then(function(res){
-      if(res && res.status === "ok"){
-        lsSet("kt_sync_pin", newPin);
-        if(inp) inp.value = "";
-        syncSetStatus("引き継ぎコードを設定しました");
-      } else {
-        syncSetStatus("引き継ぎコードを設定できませんでした");
-      }
-    }).catch(function(){ syncSetStatus("引き継ぎコードを設定できませんでした"); });
-  }).catch(function(){ syncSetStatus("引き継ぎコードを設定できませんでした"); });
-}
 function syncInit(){
+  try{ localStorage.removeItem("kt_sync_pin"); }catch(e){}
   var gBtn = document.getElementById("btnGateSync");
   if(gBtn){
     gBtn.addEventListener("click", function(){
       var idEl = document.getElementById("gateSyncId");
-      var pinEl = document.getElementById("gateSyncPin");
       var msgEl = document.getElementById("gateSyncMsg");
-      syncRestore(idEl ? idEl.value : "", pinEl ? pinEl.value : "", function(m){ if(msgEl) msgEl.textContent = m; });
+      syncRestore(idEl ? idEl.value : "", function(m){ if(msgEl) msgEl.textContent = m; });
     });
   }
   var rBtn = document.getElementById("btnSyncRestore");
   if(rBtn){
     rBtn.addEventListener("click", function(){
       var idEl = document.getElementById("syncIdIn");
-      var pinEl = document.getElementById("syncPinIn");
       if(!idEl || !idEl.value.replace(/^\s+|\s+$/g, "")){ syncSetStatus("コピーIDを入力してください"); return; }
       if(!window.confirm("この端末の記録と、入力したコピーIDの記録を統合します。よろしいですか？")) return;
-      syncRestore(idEl.value, pinEl ? pinEl.value : "", function(m){ syncSetStatus(m); });
+      syncRestore(idEl.value, function(m){ syncSetStatus(m); });
     });
   }
-  var pBtn = document.getElementById("btnSyncPin");
-  if(pBtn) pBtn.addEventListener("click", syncSetPin);
   syncBoot();
   window.addEventListener("online", function(){ syncBoot(); });
   document.addEventListener("visibilitychange", function(){
@@ -4604,6 +4604,7 @@ try{ buildHome(); }catch(e){}
 try{ renderResumeBanner(); }catch(e){}
 try{ updateSummary(); }catch(e){}
 try{ initStudy(); }catch(e){}
+try{ initMaterials(); }catch(e){}
 try{ renderCow(); }catch(e){}
 
 (function initLink(){
