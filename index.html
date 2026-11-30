@@ -2051,7 +2051,7 @@ function bindMemoEditor(root, q){
    （セルごとの改行を潰すと意味が変わって読めなくなるため）。さらに、組合せ問題の記述文
    マーカー（a. b. c. …）が文中に連結している場合は、各マーカーの前に改行を挿入して
    1文ずつ表示する（stmtBreakPositions。誤爆防止のため、a→b→c…と連続するマーカーが
-   3つ以上そろった並びに限る）。computeReflow は整形前後の
+   3つ以上そろった並びに限る）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
    文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
    表示時に変換する）。 */
 function computeReflowCore(raw){
@@ -2078,6 +2078,7 @@ function computeReflowCore(raw){
   var keep = [];
   for(var i = 0; i < lines.length - 1; i++){
     var curT = lines[i].replace(/\s+$/, ""), nxtT = lines[i + 1].replace(/^\s+/, "");
+    var curTrim = lines[i].replace(/^\s+|\s+$/g, ""), nxtTrim = lines[i + 1].replace(/^\s+|\s+$/g, "");
     var join = true;
     if(inTable[i] && inTable[i + 1]) join = false;
     if(curT === "" || nxtT === "") join = false;
@@ -2086,6 +2087,9 @@ function computeReflowCore(raw){
     else if(/^[0-9０-９]/.test(nxtT)) join = false;
     else if(/^[(（][0-9０-９]/.test(nxtT)) join = false;
     else if(/^[a-eａ-ｅ](?=[．.、)）\s]|$)/.test(nxtT)) join = false;
+    else if(curTrim === "正" || curTrim === "誤") join = false;
+    else if((nxtTrim === "正" || nxtTrim === "誤") && (/^[0-9０-９]+[.．]$/.test(curTrim) || /^[a-eａ-ｅ][.．]$/.test(curTrim))) join = false;
+    else if(/^[0-9０-９]+[.．][正誤]$/.test(curTrim)) join = false;
     keep.push(!join);
   }
   var text = "", newOfRaw = [], rawOfNew = [], pos = 0;
@@ -2133,22 +2137,72 @@ function stmtBreakPositions(raw){
   flush();
   return ins;
 }
+/* 選択肢ごとの正誤マーカーが「1．正本文…」と同一行に連結している場合に、正／誤の直後に
+   挿入すべき改行の位置（raw オフセット＝正／誤の次の文字の位置）を返す。誤爆防止：
+   - 行頭の「数字＋.／．＋正／誤」の形に限る
+   - 正／誤の直後が空白なら、既に余白があるので対象外
+   - 直後が語の続きの文字なら、正しい／正解／誤り／誤嚥／正当／正味といった
+     語の始まりなので対象外 */
+function seigoBreakPositions(raw){
+  var re = /(?:^|\n)[ \t　]*[0-9０-９]+[.．][正誤]/g, m, ins = [];
+  while((m = re.exec(raw)) !== null){
+    var end = m.index + m[0].length;
+    if(end >= raw.length) continue;
+    var nx = raw[end];
+    if(/\s/.test(nx)) continue;
+    if("し解り嚥飲診差認常中確当味報作配植記算用座面規義統式".indexOf(nx) >= 0) continue;
+    ins.push(end);
+  }
+  return ins;
+}
+/* 「備考」の後ろに挿入すべき全角スペースの位置（raw オフセット）を返す。
+   - 行が「備考」だけの場合は、次の行の先頭位置（行が連結されても余白が残る）
+   - 行頭の「備考」の直後に空白なく本文が続く場合は、「備考」の直後の位置
+   「【備考】」の形や、「備考欄」のような語は対象外。 */
+function bikoSpacePositions(raw){
+  var ins = [], lines = raw.split("\n"), pos = 0;
+  for(var i = 0; i < lines.length; i++){
+    var line = lines[i];
+    if(line.replace(/^\s+|\s+$/g, "") === "備考"){
+      if(i + 1 < lines.length && lines[i + 1].replace(/\s/g, "") !== "") ins.push(pos + line.length + 1);
+    } else {
+      var m = /^([ \t　]*備考)(.)/.exec(line);
+      if(m && !/\s/.test(m[2]) && "：:、欄".indexOf(m[2]) < 0) ins.push(pos + m[1].length);
+    }
+    pos += line.length + 1;
+  }
+  return ins;
+}
+/* 表示レイヤーで挿入する文字の一覧（{pos, ch}。pos は挿入先の raw オフセットで、
+   その位置の文字の直前に挿入される）。 */
+function extraInsertions(raw){
+  var list = [];
+  stmtBreakPositions(raw).forEach(function(p){ list.push({ pos: p, ch: "\n" }); });
+  seigoBreakPositions(raw).forEach(function(p){ list.push({ pos: p, ch: "\n" }); });
+  bikoSpacePositions(raw).forEach(function(p){ list.push({ pos: p, ch: "　" }); });
+  list.sort(function(a, b){ return a.pos - b.pos; });
+  return list;
+}
 function computeReflow(raw){
   raw = String(raw == null ? "" : raw);
-  var ins = stmtBreakPositions(raw);
+  var ins = extraInsertions(raw);
   if(!ins.length) return computeReflowCore(raw);
-  /* マーカー位置に改行を挿入した文字列で整形し、オフセット対応表を合成する。
-     挿入した改行は「マーカー先頭の raw 位置」に対応づけるため、ハイライトの
+  /* 挿入した文字列で整形し、オフセット対応表を合成する。
+     挿入した文字は「挿入先の raw 位置」に対応づけるため、ハイライトの
      保存オフセット（raw 基準）は従来どおり往復変換できる。 */
-  var inSet = {};
-  ins.forEach(function(p){ inSet[p] = true; });
+  var byPos = {};
+  ins.forEach(function(it){ (byPos[it.pos] = byPos[it.pos] || []).push(it.ch); });
   var mod = "", modToRaw = [], rawToMod = new Array(raw.length + 1);
+  function emitIns(k){
+    if(byPos[k]) byPos[k].forEach(function(ch){ modToRaw.push(k); mod += ch; });
+  }
   for(var k = 0; k < raw.length; k++){
-    if(inSet[k]){ modToRaw.push(k); mod += "\n"; }
+    emitIns(k);
     rawToMod[k] = mod.length;
     modToRaw.push(k);
     mod += raw[k];
   }
+  emitIns(raw.length);
   rawToMod[raw.length] = mod.length;
   modToRaw.push(raw.length);
   var core = computeReflowCore(mod);
