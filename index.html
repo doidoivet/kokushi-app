@@ -2048,10 +2048,13 @@ function bindMemoEditor(root, q){
    改行を取り除いて文をつなげる。空行（段落区切り）と、行頭が ・／数字／a.〜e.／○／× などで
    始まる列挙行の改行は残す。さらに、前後空白を除いて30字以内の短い行が6行以上連続する区間は
    表・リスト形式（表のセルが1行ずつに分解されている等）とみなし、その区間内の改行はすべて残す
-   （セルごとの改行を潰すと意味が変わって読めなくなるため）。computeReflow は整形前後の
+   （セルごとの改行を潰すと意味が変わって読めなくなるため）。さらに、組合せ問題の記述文
+   マーカー（a. b. c. …）が文中に連結している場合は、各マーカーの前に改行を挿入して
+   1文ずつ表示する（stmtBreakPositions。誤爆防止のため、a→b→c…と連続するマーカーが
+   3つ以上そろった並びに限る）。computeReflow は整形前後の
    文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
    表示時に変換する）。 */
-function computeReflow(raw){
+function computeReflowCore(raw){
   raw = String(raw == null ? "" : raw);
   var lines = raw.split("\n");
   /* 表・リスト形式の区間検出：短い行（前後空白を除いて30字以内）が6行以上連続したら、
@@ -2101,6 +2104,58 @@ function computeReflow(raw){
   }
   rawOfNew.push(raw.length);
   return { text: text, newOfRaw: newOfRaw, rawOfNew: rawOfNew };
+}
+/* 組合せ問題の記述文マーカー（a.〜e.）が文中に連結している場合に、各マーカーの前に
+   挿入すべき改行の位置（raw オフセット）の一覧を返す。誤爆防止の条件：
+   - マーカーは「直前が英数字でない a〜e ＋ .／． ＋ 直後が空白・日本語・文末」
+   - a→b→c… と文字が連続する並びが3つ以上そろった場合のみ、その並び全体を対象にする
+   - すでに文頭・行頭にあるマーカーには挿入しない */
+function stmtBreakPositions(raw){
+  var re = /[a-e][.．]/g, m, cands = [];
+  while((m = re.exec(raw)) !== null){
+    var pos = m.index;
+    if(pos > 0 && /[A-Za-z0-9]/.test(raw[pos - 1])) continue;
+    var after = pos + 2 < raw.length ? raw[pos + 2] : "";
+    if(after !== "" && !/\s/.test(after) && !/[ぁ-んァ-ヶ一-龥]/.test(after)) continue;
+    cands.push({ pos: pos, ch: raw[pos] });
+  }
+  var ins = [], cur = [];
+  function flush(){
+    if(cur.length >= 3){
+      cur.forEach(function(c){ if(c.pos > 0 && raw[c.pos - 1] !== "\n") ins.push(c.pos); });
+    }
+    cur = [];
+  }
+  cands.forEach(function(c){
+    if(cur.length && c.ch.charCodeAt(0) === cur[cur.length - 1].ch.charCodeAt(0) + 1) cur.push(c);
+    else { flush(); cur = [c]; }
+  });
+  flush();
+  return ins;
+}
+function computeReflow(raw){
+  raw = String(raw == null ? "" : raw);
+  var ins = stmtBreakPositions(raw);
+  if(!ins.length) return computeReflowCore(raw);
+  /* マーカー位置に改行を挿入した文字列で整形し、オフセット対応表を合成する。
+     挿入した改行は「マーカー先頭の raw 位置」に対応づけるため、ハイライトの
+     保存オフセット（raw 基準）は従来どおり往復変換できる。 */
+  var inSet = {};
+  ins.forEach(function(p){ inSet[p] = true; });
+  var mod = "", modToRaw = [], rawToMod = new Array(raw.length + 1);
+  for(var k = 0; k < raw.length; k++){
+    if(inSet[k]){ modToRaw.push(k); mod += "\n"; }
+    rawToMod[k] = mod.length;
+    modToRaw.push(k);
+    mod += raw[k];
+  }
+  rawToMod[raw.length] = mod.length;
+  modToRaw.push(raw.length);
+  var core = computeReflowCore(mod);
+  var newOfRaw = new Array(raw.length + 1), rawOfNew = new Array(core.rawOfNew.length);
+  for(var a = 0; a <= raw.length; a++) newOfRaw[a] = core.newOfRaw[rawToMod[a]];
+  for(var b = 0; b < core.rawOfNew.length; b++) rawOfNew[b] = modToRaw[core.rawOfNew[b]];
+  return { text: core.text, newOfRaw: newOfRaw, rawOfNew: rawOfNew };
 }
 function fmtText(s){ return computeReflow(s).text; }
 var __reflowCache = {};
