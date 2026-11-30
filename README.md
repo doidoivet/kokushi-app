@@ -5,7 +5,7 @@
 | キャッシュ | 中身 | 現在の世代 |
 |---|---|---|
 | 本体用（`CORE_CACHE`） | index.html・マニフェスト・アイコン | `kt-core-v22` |
-| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v9` |
+| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v10` |
 
 ## push するときのルール
 
