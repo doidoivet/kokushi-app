@@ -2111,7 +2111,7 @@ function bindMemoEditor(root, q){
    （セルごとの改行を潰すと意味が変わって読めなくなるため）。さらに、組合せ問題の記述文
    マーカー（a. b. c. …）が文中に連結している場合は、各マーカーの前に改行を挿入して
    1文ずつ表示する（stmtBreakPositions。誤爆防止のため、a→b→c…と連続するマーカーが
-   3つ以上そろった並びに限る）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
+   3つ以上そろった並びに限る）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。判定語は「正解」「不正解」も「正」「誤」と同等に扱い、番号行・判定行・本文の3行ブロックの前後の改行を保持する（判定語だけの行が表形式区間の外にある場合に本文と連結してしまう不揃いを防ぐ）。また、「【原因】」のような見出しだけの行は前後の改行を保持し、「用語・・・定義」の形の定義行（・・・より後ろが20字以内の場合）は後ろの改行を保持する（文末の句点がないため定義行同士が連結してしまうのを防ぐ。・・・の後ろが長い散文の行は対象外）。「解説」だけの行も前の改行を保持する。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
    文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
    表示時に変換する）。 */
 function computeReflowCore(raw){
@@ -2147,9 +2147,13 @@ function computeReflowCore(raw){
     else if(/^[0-9０-９]/.test(nxtT)) join = false;
     else if(/^[(（][0-9０-９]/.test(nxtT)) join = false;
     else if(/^[a-eａ-ｅ](?=[．.、)）\s]|$)/.test(nxtT)) join = false;
-    else if(curTrim === "正" || curTrim === "誤") join = false;
-    else if((nxtTrim === "正" || nxtTrim === "誤") && (/^[0-9０-９]+[.．]$/.test(curTrim) || /^[a-eａ-ｅ][.．]$/.test(curTrim))) join = false;
-    else if(/^[0-9０-９]+[.．][正誤]$/.test(curTrim)) join = false;
+    else if(curTrim === "正" || curTrim === "誤" || curTrim === "正解" || curTrim === "不正解") join = false;
+    else if((nxtTrim === "正" || nxtTrim === "誤" || nxtTrim === "正解" || nxtTrim === "不正解") && (/^[0-9０-９]+[.．]$/.test(curTrim) || /^[a-eａ-ｅ][.．]$/.test(curTrim))) join = false;
+    else if(/^[0-9０-９]+[.．]([正誤]|正解|不正解)$/.test(curTrim)) join = false;
+    else if(/^【[^】]*】$/.test(curTrim)) join = false;
+    else if(/^【[^】]*】$/.test(nxtTrim)) join = false;
+    else if(curT.indexOf("・・・") >= 0 && curT.split("・・・").pop().length <= 20) join = false;
+    else if(nxtTrim === "解説") join = false;
     keep.push(!join);
   }
   var text = "", newOfRaw = [], rawOfNew = [], pos = 0;
