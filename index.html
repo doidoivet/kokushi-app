@@ -1620,14 +1620,50 @@ function loadSrs(){
   }catch(e){}
   return out;
 }
+/* 自己評価は「1問につき1エントリ」が原則。保存形式が配列だったり、壊れた値や
+   重複エントリが混ざっていた場合は、読み込み時に正規化して最新の自己評価だけを残す。 */
+function normalizeEvalEntry(e){
+  if(!e || typeof e !== "object") return null;
+  var lv = (typeof e.lv === "number") ? e.lv : parseInt(e.lv, 10);
+  if(!(lv >= 0 && lv <= 3) || lv % 1 !== 0) return null;
+  var lad = EVAL_LEVELS[lv].ladder;
+  var st = (typeof e.st === "number") ? e.st : parseInt(e.st, 10);
+  if(!(st >= 0)) st = 0;
+  st = Math.floor(st);
+  if(st > lad.length - 1) st = lad.length - 1;
+  var due = (typeof e.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.due)) ? e.due : null;
+  var nl = (typeof e.nl === "number" && isFinite(e.nl)) ? e.nl : null;
+  if(nl != null) due = null; /* 次回スケジュールは due か nl のどちらか1つだけ持つ */
+  if(nl == null && due == null) nl = LAUNCH_NO + 1;
+  return { lv: lv, st: st, due: due, nl: nl };
+}
+function normalizeEvalMap(raw){
+  var out = {};
+  if(!raw || typeof raw !== "object") return out;
+  if(Array.isArray(raw)){
+    /* 配列形式で保存されていた場合は、後のエントリ＝最新の自己評価を採用して1問1エントリに統合する */
+    raw.forEach(function(item){
+      if(!item || typeof item !== "object") return;
+      var id = item.id || item.qid || item.questionId;
+      var e = normalizeEvalEntry(item);
+      if(id != null && e) out[String(id)] = e;
+    });
+    return out;
+  }
+  Object.keys(raw).forEach(function(id){
+    var e = normalizeEvalEntry(raw[id]);
+    if(e) out[id] = e;
+  });
+  return out;
+}
 function loadEval(){
   try{
     var raw = JSON.parse(lsGet("kt_eval") || "null");
-    if(raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+    if(raw && typeof raw === "object") return normalizeEvalMap(raw);
   }catch(e){}
   return {};
 }
-function saveEval(map){ lsSet("kt_eval", JSON.stringify(map)); }
+function saveEval(map){ lsSet("kt_eval", JSON.stringify(normalizeEvalMap(map))); }
 function migrateEval(){
   if(lsGet("kt_eval") !== null) return;
   var out = {};
@@ -1641,6 +1677,16 @@ function migrateEval(){
   saveEval(out);
 }
 migrateEval();
+/* 起動時の移行処理：保存済みの自己評価を正規化して書き戻し、重複エントリを解消する */
+function dedupeEvalStorage(){
+  var rawStr = lsGet("kt_eval");
+  if(rawStr === null) return;
+  try{
+    var norm = JSON.stringify(normalizeEvalMap(JSON.parse(rawStr)));
+    if(norm !== rawStr) lsSet("kt_eval", norm);
+  }catch(e){}
+}
+dedupeEvalStorage();
 function evalSetLevel(map, id, lv){
   var lad = EVAL_LEVELS[lv].ladder;
   if(lad[0] === 0){ map[id] = { lv: lv, st: 0, due: null, nl: LAUNCH_NO + 1 }; }
@@ -1723,7 +1769,10 @@ function srsDueList(){
   var qmap = {};
   QUESTIONS.forEach(function(q){ qmap[q.id] = q; });
   var list = [];
+  var seenId = {};
   Object.keys(map).forEach(function(id){
+    if(seenId[id]) return; /* 復習キューも問題単位で重複排除する */
+    seenId[id] = true;
     var e = map[id], q = qmap[id];
     if(q && evalIsDue(e)) list.push({ q: q, stage: e.st, due: e.due || today, lv: e.lv });
   });
@@ -2608,7 +2657,10 @@ function renderMemoList(){
 function evalQuestions(lv){
   var map = loadEval();
   var secOrder = {"必須":0,"A":1,"B":2,"C":3,"D":4};
+  var seenQ = {};
   return QUESTIONS.filter(function(q){
+    if(seenQ[q.id]) return false; /* 問題単位で重複排除：同じ問題は現在のラベルのグループに1回だけ出す */
+    seenQ[q.id] = true;
     var e = map[q.id];
     return e && (lv == null || e.lv === lv);
   }).slice().sort(function(a,b){
