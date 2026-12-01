@@ -1895,6 +1895,31 @@ var COW_IMAGES = [
 ];
 function loadCow(){ try{ var r = JSON.parse(lsGet("kt_cow") || "{}"); if(!(r && typeof r === "object" && !Array.isArray(r))) return {}; for(var k in r){ if(typeof r[k] === "number"){ if(r[k] > 1) r[k] = 1; else if(r[k] < -1) r[k] = -1; if(r[k] === 0) delete r[k]; } } return r; }catch(e){ return {}; } }
 function saveCow(m){ lsSet("kt_cow", JSON.stringify(m)); }
+
+/* ---------- 肉球マーク（セクション別・分野別の全問正解実績） ----------
+   セクション別（第○回×必須/A/B/C/D）または分野別（科目×小テーマ）の範囲について、
+   その範囲の全問を含むセッションを完了し全問正解だった場合に、その範囲の実績として
+   選択画面に肉球マーク（🐾）を付ける。一度付いたマークは、後で間違えても消えない。
+   実績は端末内の kt_paw に保持し、成績リセットの対象にも含めない（消えない）。
+   リンク版・モバイル版では同期対象キー（SYNC_KEYS）にも含める。 */
+function loadPaw(){ try{ var p = JSON.parse(lsGet("kt_paw") || "{}"); return (p && typeof p === "object" && !Array.isArray(p)) ? p : {}; }catch(e){ return {}; } }
+function savePaw(p){ lsSet("kt_paw", JSON.stringify(p)); }
+function pawKeySection(year, sec){ return "S|" + year + "|" + sec; }
+function pawKeyTheme(subj, theme){ return "T|" + subj + "|" + theme; }
+function hasPaw(key){ return !!loadPaw()[key]; }
+/* セッション完了時に呼ぶ。全問正解かつ範囲の全問を含んでいれば実績を付ける。 */
+function checkPawAward(total, correct){
+  if(!total || correct !== total || !session || !session.meta) return;
+  var m = session.meta, key = null, unit = 0;
+  if(m.kind === "section"){
+    unit = countBy(function(q){ return q.year === m.year && q.section === m.section; });
+    if(total === unit) key = pawKeySection(m.year, m.section);
+  } else if(m.kind === "theme"){
+    unit = countBy(function(q){ return q.subject === m.subject && (q.theme || "その他") === m.theme; });
+    if(total === unit) key = pawKeyTheme(m.subject, m.theme);
+  }
+  if(key && !hasPaw(key)){ var p = loadPaw(); p[key] = 1; savePaw(p); }
+}
 function cowTotalPoints(){ var m = loadCow(), t = 0; for(var k in m){ if(typeof m[k] === "number") t += m[k]; } return t; }
 function cowStage(){ var s = 1 + Math.floor(Math.max(cowTotalPoints(), 0) / 100); return s > 50 ? 50 : s; }
 function updateCow(id, correct){
@@ -2111,9 +2136,15 @@ function bindMemoEditor(root, q){
    （セルごとの改行を潰すと意味が変わって読めなくなるため）。さらに、組合せ問題の記述文
    マーカー（a. b. c. …）が文中に連結している場合は、各マーカーの前に改行を挿入して
    1文ずつ表示する（stmtBreakPositions。誤爆防止のため、a→b→c…と連続するマーカーが
-   3つ以上そろった並びに限る）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。判定語は「正解」「不正解」も「正」「誤」と同等に扱い、番号行・判定行・本文の3行ブロックの前後の改行を保持する（判定語だけの行が表形式区間の外にある場合に本文と連結してしまう不揃いを防ぐ）。また、「【原因】」のような見出しだけの行は前後の改行を保持し、「用語・・・定義」の形の定義行（・・・より後ろが20字以内の場合）は後ろの改行を保持する（文末の句点がないため定義行同士が連結してしまうのを防ぐ。・・・の後ろが長い散文の行は対象外）。「解説」だけの行も前の改行を保持する。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
+   3つ以上そろった並びに限る）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。判定語は「正解」「不正解」も「正」「誤」と同等に扱い、番号行・判定行・本文の3行ブロックの前後の改行を保持する（判定語だけの行が表形式区間の外にある場合に本文と連結してしまう不揃いを防ぐ）。また、「【原因】」のような見出しだけの行は前後の改行を保持し、「用語・・・定義」の形の定義行（・・・より後ろが20字以内の場合）は後ろの改行を保持する（文末の句点がないため定義行同士が連結してしまうのを防ぐ。・・・の後ろが長い散文の行は対象外）。「解説」だけの行も前の改行を保持する。さらに、行頭が短いラベル＋「：」で始まる項目行（牛：／治療：など、ラベルは8字以内で句読点・中点・括弧を含まないもの）の前では改行を保持し（項目行が前行に連結してしまうのを防ぐ）、「＋αポイント」のような短い見出し行（＋で始まり15字以内で句点を含まない行。＋RNAのような文中表記は除く）の前後の改行も保持する。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
    文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
    表示時に変換する）。 */
+/* 「＋αポイント」のような短い見出し行かどうかを判定する。
+   誤爆防止：＋の直後が英字の場合は「＋RNA（プラス鎖）」のような文中表記なので対象外。
+   文末の句点を含む行（＋で始まる通常文）も対象外。 */
+function isPlusHeading(t){
+  return t.length <= 15 && t.charAt(0) === "＋" && !/[A-Za-z]/.test(t.charAt(1)) && t.indexOf("。") < 0;
+}
 function computeReflowCore(raw){
   raw = String(raw == null ? "" : raw);
   var lines = raw.split("\n");
@@ -2154,6 +2185,8 @@ function computeReflowCore(raw){
     else if(/^【[^】]*】$/.test(nxtTrim)) join = false;
     else if(curT.indexOf("・・・") >= 0 && curT.split("・・・").pop().length <= 20) join = false;
     else if(nxtTrim === "解説") join = false;
+    else if(!/、$|，$/.test(curT) && /^[^：:、。！？・（［【\s]{1,8}：/.test(nxtT)) join = false;
+    else if(isPlusHeading(curTrim) || isPlusHeading(nxtTrim)) join = false;
     keep.push(!join);
   }
   var text = "", newOfRaw = [], rawOfNew = [], pos = 0;
@@ -3011,7 +3044,7 @@ function renderSectionStep(year){
     if(!list.length) return;
     var secName = sec==="必須" ? "必須問題" : (sec+"問題");
     var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+secName+'</span><span class="m">全'+list.length+'問</span>';
+    b.innerHTML = '<span class="t">'+secName+(hasPaw(pawKeySection(year, sec)) ? ' 🐾' : '')+'</span><span class="m">全'+list.length+'問</span>';
     b.addEventListener("click", function(){ startQuiz(list, "セクション別（"+year+"・"+secName+"）", {kind:"section", year:year, section:sec, noShuffle:true}); });
     sg.appendChild(b);
   });
@@ -3087,8 +3120,8 @@ function buildHome(){
       var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
       var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + t + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
-      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t); });
+      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
+      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t, {kind:"theme", subject:subj, theme:t}); });
       tl.appendChild(b);
     });
   }
@@ -3426,6 +3459,7 @@ function renderFinish(){
   if(!session.answers.length){ answerLog.slice(0, total).forEach(function(h){ if(h.correct) correct++; }); }
   var rate = Math.round(correct/total*100);
   if(session.meta && session.meta.kind==="year"){ saveOwnYearScore(session.meta.year, correct, total); }
+  try{ checkPawAward(total, correct); }catch(e){}
   document.getElementById("quizCount").textContent = "完了";
   document.getElementById("quizBody").innerHTML =
     '<div class="finish-card"><div class="big">'+correct+'<small> / '+total+' 問正解</small></div>'
@@ -4373,7 +4407,7 @@ try{ f3Init(); }catch(e){}
      含まない応答を見て同期だけを静かに無効化する。通常の
      成績送信・無効化チェックには一切影響しない。
    ================================================================ */
-var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sync_merged"];
+var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sync_merged"];
 var syncUnsupported = false;
 var syncBusy = false;
 var syncPushTimer = null;
