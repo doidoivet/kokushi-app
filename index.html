@@ -570,7 +570,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <div class="sec mode-sec">
       <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">4</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody3" hidden>
-        <p class="desc mode-desc">科目を選んで、その科目の問題だけを順番に解きます。</p>
+        <p class="desc mode-desc">科目を選ぶと、年度も選べます。全年度を通して解くことも、年度を絞って解くこともできます。</p>
         <div class="grid subjects" id="subjectGrid"></div>
       </div>
     </div>
@@ -3050,6 +3050,39 @@ function renderSectionStep(year){
   });
 }
 
+/* 教科別：まず科目を選び、次に年度（全年度または第○回）を選ぶ2段階 */
+function renderSubjectStep(subject){
+  var el = document.getElementById("subjectGrid"); el.innerHTML="";
+  if(!subject){
+    SUBJECTS.forEach(function(s){
+      var all = QUESTIONS.filter(function(q){return q.subject===s;});
+      var b = document.createElement("button"); b.className="pick"; b.type="button";
+      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">全'+all.length+'問</span>';
+      b.addEventListener("click", function(){ renderSubjectStep(s); });
+      el.appendChild(b);
+    });
+    return;
+  }
+  var back = document.createElement("button"); back.className="pick wide"; back.type="button";
+  back.style.gridColumn = "1 / -1";
+  back.innerHTML = '<span class="t" style="font-size:14.5px">\u2190 科目を選び直す</span><span class="m">'+subject+'を選択中</span>';
+  back.addEventListener("click", function(){ renderSubjectStep(null); });
+  el.appendChild(back);
+  var allList = QUESTIONS.filter(function(q){return q.subject===subject;});
+  var bAll = document.createElement("button"); bAll.className="pick"; bAll.type="button";
+  bAll.innerHTML = '<span class="t">全年度</span><span class="m">全'+allList.length+'問</span>';
+  bAll.addEventListener("click", function(){ startQuiz(allList, subject+"（教科別）"); });
+  el.appendChild(bAll);
+  YEARS.forEach(function(y){
+    var list = allList.filter(function(q){return q.year===y;});
+    if(!list.length) return;
+    var b = document.createElement("button"); b.className="pick"; b.type="button";
+    b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+list.length+'問</span>';
+    b.addEventListener("click", function(){ startQuiz(list, subject+"（教科別・"+y+"）"); });
+    el.appendChild(b);
+  });
+}
+
 function buildHome(){
   var yg = document.getElementById("yearGrid"); yg.innerHTML="";
   YEARS.forEach(function(y){
@@ -3073,7 +3106,7 @@ function buildHome(){
       el.appendChild(b);
     });
   }
-  subjectGrid("subjectGrid", 0, "教科別");
+  renderSubjectStep(null);
   subjectGrid("subjectRandomGrid", 5, "科目別ランダム");
 
   document.getElementById("btnRandomAll").addEventListener("click", function(){
