@@ -604,7 +604,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div class="sec">
-      <div class="sec-head"><div class="sec-num">8</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。</p></div></div>
+      <div class="sec-head"><div class="sec-num">8</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。解説にマーカーを引いた問題は「マーカーした問題」として並びます。</p></div></div>
       <div id="reviewWrap"></div>
       <div id="memoWrap"></div>
     </div>
@@ -2582,6 +2582,8 @@ var reviewAccordionOpen = false;
 var memoAccordionOpen = false;
 /* 見直しリストの段階グループの開閉状態（初期状態はすべて閉） */
 var evalGroupOpen = {};
+/* マーカーした問題グループの開閉状態（初期状態は閉） */
+var markerGroupOpen = false;
 function bindAccordionToggle(headId, bodyId, getOpen, setOpen){
   var head = document.getElementById(headId);
   var body = document.getElementById(bodyId);
@@ -2670,13 +2672,31 @@ function evalQuestions(lv){
     return d !== 0 ? d : a.qnum - b.qnum;
   });
 }
+/* マーカーした問題（解説にハイライトが1つ以上保存されている問題。自己評価ラベルとは別軸） */
+function markerQuestions(){
+  var all = loadHighlights();
+  var secOrder = {"必須":0,"A":1,"B":2,"C":3,"D":4};
+  var seenQ = {};
+  return QUESTIONS.filter(function(q){
+    if(seenQ[q.id]) return false; /* 問題単位で重複排除 */
+    seenQ[q.id] = true;
+    var a = all[q.id];
+    return Array.isArray(a) && a.length > 0;
+  }).slice().sort(function(a,b){
+    var dy = YEARS.indexOf(a.year) - YEARS.indexOf(b.year);
+    if(dy !== 0) return dy;
+    var d = (secOrder[a.section]||0) - (secOrder[b.section]||0);
+    return d !== 0 ? d : a.qnum - b.qnum;
+  });
+}
 function buildReview(){
   renderMemoList();
   var wrap = document.getElementById("reviewWrap");
   if(!wrap) return;
   var all = evalQuestions(null);
+  var marked = markerQuestions();
   var isOpen = reviewAccordionOpen;
-  if(!all.length){
+  if(!all.length && !marked.length){
     wrap.innerHTML = '<div class="acc-wrap">'
       + accordionHeadHtml("btnToggleReview", "reviewAccBody", "自己評価した問題", 0, isOpen)
       + '<div class="acc-body" id="reviewAccBody"'+(isOpen?"":" hidden")+'>'
@@ -2687,40 +2707,74 @@ function buildReview(){
   }
   var html = '<div class="acc-wrap">'
     + accordionHeadHtml("btnToggleReview", "reviewAccBody", "自己評価した問題", all.length, isOpen)
-    + '<div class="acc-body" id="reviewAccBody"'+(isOpen?"":" hidden")+'>'
-    + '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn" id="btnReviewAll">自己評価した問題をまとめて解く（'+all.length+'問）</button></div>';
-  EVAL_LEVELS.forEach(function(L, lv){
-    var items = all.filter(function(q){ return loadEval()[q.id].lv === lv; });
-    if(!items.length) return;
-    var gOpen = !!evalGroupOpen[lv];
+    + '<div class="acc-body" id="reviewAccBody"'+(isOpen?"":" hidden")+'>';
+  if(all.length){
+    html += '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn" id="btnReviewAll">自己評価した問題をまとめて解く（'+all.length+'問）</button></div>';
+    EVAL_LEVELS.forEach(function(L, lv){
+      var items = all.filter(function(q){ return loadEval()[q.id].lv === lv; });
+      if(!items.length) return;
+      var gOpen = !!evalGroupOpen[lv];
+      html += '<div class="eval-acc">'
+        + accordionHeadHtml("btnEvalLv" + lv, "evalLvBody" + lv, L.name, items.length, gOpen)
+        + '<div class="acc-body" id="evalLvBody' + lv + '"'+(gOpen?"":" hidden")+'>'
+        + '<div class="btn-row" style="margin:6px 0"><button type="button" class="btn secondary" data-solve-lv="' + lv + '">この段階を解き直す（' + items.length + '問）</button></div>'
+        + '<ul class="review-list">';
+      items.forEach(function(q){
+        var stemFull = fmtText(q.q);
+        var stem = stemFull.length > 60 ? stemFull.slice(0,60) + "…" : stemFull;
+        html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+          + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'+seenTagHtml(q)+(hasMemo(q.id) ? '<span class="tag memo-tag">メモあり</span>' : '')+'</div>'
+          + '<p class="rq">'+escapeHtml(stem)+'</p>'
+          + '<div class="review-actions">'
+          + '<button type="button" class="btn" data-act="retry">解き直す</button>'
+          + '<button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button>'
+          + '<button type="button" class="btn ghost" data-act="uneval">評価を外す</button>'
+          + '</div>'
+          + '<div class="review-answer"></div>'
+          + '</li>';
+      });
+      html += '</ul></div></div>';
+    });
+  } else {
+    html += '<div class="empty">まだ自己評価した問題がありません。問題を解いたあとの解説画面で自己評価を付けると、ここに集まります。</div>';
+  }
+  /* マーカーした問題グループ（自己評価ラベルとは別軸。ラベルのグループからは消さない） */
+  if(marked.length){
+    var mOpen = !!markerGroupOpen;
     html += '<div class="eval-acc">'
-      + accordionHeadHtml("btnEvalLv" + lv, "evalLvBody" + lv, L.name, items.length, gOpen)
-      + '<div class="acc-body" id="evalLvBody' + lv + '"'+(gOpen?"":" hidden")+'>'
-      + '<div class="btn-row" style="margin:6px 0"><button type="button" class="btn secondary" data-solve-lv="' + lv + '">この段階を解き直す（' + items.length + '問）</button></div>'
+      + accordionHeadHtml("btnMarkerGroup", "markerGroupBody", "マーカーした問題", marked.length, mOpen)
+      + '<div class="acc-body" id="markerGroupBody"'+(mOpen?"":" hidden")+'>'
+      + '<div class="btn-row" style="margin:6px 0"><button type="button" class="btn secondary" id="btnSolveMarked">マーカーした問題を解き直す（' + marked.length + '問）</button></div>'
       + '<ul class="review-list">';
-    items.forEach(function(q){
+    marked.forEach(function(q){
       var stemFull = fmtText(q.q);
       var stem = stemFull.length > 60 ? stemFull.slice(0,60) + "…" : stemFull;
       html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
-        + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'+seenTagHtml(q)+(hasMemo(q.id) ? '<span class="tag memo-tag">メモあり</span>' : '')+'</div>'
+        + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'+seenTagHtml(q)+'<span class="tag memo-tag">マーカーあり</span>'+(hasMemo(q.id) ? '<span class="tag memo-tag">メモあり</span>' : '')+'</div>'
         + '<p class="rq">'+escapeHtml(stem)+'</p>'
         + '<div class="review-actions">'
         + '<button type="button" class="btn" data-act="retry">解き直す</button>'
         + '<button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button>'
-        + '<button type="button" class="btn ghost" data-act="uneval">評価を外す</button>'
         + '</div>'
         + '<div class="review-answer"></div>'
         + '</li>';
     });
     html += '</ul></div></div>';
-  });
+  }
   html += '</div></div>';
   wrap.innerHTML = html;
   bindAccordionToggle("btnToggleReview", "reviewAccBody", function(){ return reviewAccordionOpen; }, function(v){ reviewAccordionOpen = v; });
   EVAL_LEVELS.forEach(function(L, lv){
     bindAccordionToggle("btnEvalLv" + lv, "evalLvBody" + lv, function(){ return !!evalGroupOpen[lv]; }, function(v){ evalGroupOpen[lv] = v; });
   });
-  document.getElementById("btnReviewAll").addEventListener("click", function(){
+  if(marked.length){
+    bindAccordionToggle("btnMarkerGroup", "markerGroupBody", function(){ return markerGroupOpen; }, function(v){ markerGroupOpen = v; });
+    document.getElementById("btnSolveMarked").addEventListener("click", function(){
+      startQuiz(markerQuestions(), "見直し（マーカーした問題）", {kind:"review", noShuffle:true});
+    });
+  }
+  var btnAll = document.getElementById("btnReviewAll");
+  if(btnAll) btnAll.addEventListener("click", function(){
     startQuiz(evalQuestions(null), "見直し（自己評価した問題）", {kind:"review", noShuffle:true});
   });
   wrap.querySelectorAll("[data-solve-lv]").forEach(function(b){
@@ -2736,7 +2790,8 @@ function buildReview(){
     item.querySelector('[data-act="retry"]').addEventListener("click", function(){
       startQuiz([q], "見直し：" + q.section + " 問" + q.qnum, {kind:"review", noShuffle:true});
     });
-    item.querySelector('[data-act="uneval"]').addEventListener("click", function(){
+    var unevalBtn = item.querySelector('[data-act="uneval"]');
+    if(unevalBtn) unevalBtn.addEventListener("click", function(){
       var map = loadEval();
       delete map[q.id];
       saveEval(map);
