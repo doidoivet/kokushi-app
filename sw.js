@@ -20,7 +20,7 @@
 オフライン時のみキャッシュを返す）。問題データは cache-first。
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
-var CORE_CACHE = "kt-core-v29";
+var CORE_CACHE = "kt-core-v30";
 var DATA_CACHE = "kt-data-v16";
 var MATERIALS_CACHE = "kt-materials-v1";
 var LEGACY_CACHE = "kt-web-v1";
