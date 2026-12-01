@@ -4,8 +4,8 @@
 
 | キャッシュ | 中身 | 現在の世代 |
 |---|---|---|
-| 本体用（`CORE_CACHE`） | index.html・マニフェスト・アイコン | `kt-core-v26` |
-| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v13` |
+| 本体用（`CORE_CACHE`） | index.html・マニフェスト・アイコン | `kt-core-v28` |
+| データ用（`DATA_CACHE`） | 問題データ `data/*.json`（正解・解説もこの中） | `kt-data-v14` |
 | 資料用（`MATERIALS_CACHE`） | 資料PDF `materials/*.pdf` | `kt-materials-v1`（世代なし運用） |
 
 ## push するときのルール
