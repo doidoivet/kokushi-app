@@ -465,9 +465,10 @@
   /* Update notice (アップデート後の初回起動だけ表示) */
   .update-notice{position:fixed;inset:0;z-index:50;background:rgba(46,44,38,.45);display:none;align-items:center;justify-content:center;padding:24px}
   .update-notice.show{display:flex}
-  .update-notice-card{background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;max-width:420px;width:100%}
+  .update-notice-card{background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto}
   .update-notice-title{font-size:19px;font-weight:800;margin:0 0 12px;line-height:1.5}
   .update-notice-line{font-size:14.5px;line-height:1.7;margin:0 0 8px;color:var(--ink)}
+  .update-notice-subtitle{font-size:15.5px;font-weight:800;margin:16px 0 8px;line-height:1.5}
   .update-notice-card .btn{width:100%;margin-top:8px}
 </style>
 <script>
@@ -737,7 +738,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <div class="update-notice-card">
     <p class="update-notice-title" id="updateNoticeTitle">アップデートのお知らせ</p>
     <div id="updateNoticeBody"></div>
-    <button type="button" class="btn" id="btnUpdateNoticeClose">閉じる</button>
+    <button type="button" class="btn" id="btnUpdateNoticeAccept">了承して使う</button>
   </div>
 </div>
 
@@ -4966,17 +4967,27 @@ try{ renderCow(); }catch(e){}
 
 /* ============ アップデートお知らせ ============
    アップデート後の最初の起動時だけ、お知らせをモーダル表示する。
-   次回のお知らせを出すときは UPDATE_NOTICE の id と title / lines を
-   差し替えるだけ。id が変わると未表示扱いになり、各端末で1回だけ出る。
-   表示済みの id は kt_notice_seen に端末ごと保存する（同期対象外）。
-   ロック画面・名前ゲートより優先はしない（どちらも閉じた後に表示）。 */
+   お知らせは「了承して使う」を押さない限り閉じられず、了承した時点で
+   その id を kt_notice_seen に端末ごと保存し（同期対象外）、同じ
+   お知らせは二度と出ない。次回のお知らせを出すときは UPDATE_NOTICE の
+   id と title / lines / termsLines を差し替えるだけ。id が変わると
+   未了承扱いになり、各端末で1回だけ出る。
+   ロック画面・名前ゲートより優先はしない（どちらも閉じた後に表示）。
+   新規利用者は名前ゲートを終えた直後に必ずこのお知らせが表示され、
+   了承しないと使い始められない。 */
 var UPDATE_NOTICE = {
-  id: "2026-12-03-v45",
+  id: "2026-12-03-v46",
   title: "アップデートのお知らせ",
   lines: [
     "本番形式が本番どおりのセクション制（必須50分・A〜D各120分）になり、セクションごとに休憩できるようになりました。",
-    "解説内のURLがタップして開けるようになりました。",
-    "資料の名前が短くなりました（培地・疾患・薬理学など）。"
+    "解説内のURLがタップして開けるようになりました。"
+  ],
+  termsTitle: "利用条件",
+  termsLines: [
+    "このアプリは、利用を認められた本人が自分の学習のためだけに使うものです。問題・解説・画像をコピーして渡したり、ネットに上げたりする二次配布はしないでください",
+    "このアプリの存在やURLを、他大学の人を含め、外部に漏らさないでください",
+    "著作権が関わるため、名前は本名で利用してください",
+    "解答や解説に間違いがあれば訂正しますが、内容の誤りによって生じた結果について責任は負いません。公式の正答は農林水産省の発表を確認してください"
   ]
 };
 function maybeShowUpdateNotice(){
@@ -4996,11 +5007,23 @@ function maybeShowUpdateNotice(){
       p.textContent = "・" + line;
       b.appendChild(p);
     });
+    if(UPDATE_NOTICE.termsLines && UPDATE_NOTICE.termsLines.length){
+      var h = document.createElement("p");
+      h.className = "update-notice-subtitle";
+      h.textContent = UPDATE_NOTICE.termsTitle || "利用条件";
+      b.appendChild(h);
+      UPDATE_NOTICE.termsLines.forEach(function(line){
+        var tp = document.createElement("p");
+        tp.className = "update-notice-line";
+        tp.textContent = "・" + line;
+        b.appendChild(tp);
+      });
+    }
   }
   ov.classList.add("show");
 }
 function initUpdateNotice(){
-  var btn = document.getElementById("btnUpdateNoticeClose");
+  var btn = document.getElementById("btnUpdateNoticeAccept");
   if(btn) btn.addEventListener("click", function(){
     lsSet("kt_notice_seen", UPDATE_NOTICE.id);
     var ov = document.getElementById("updateNotice");
