@@ -475,6 +475,7 @@
   .update-notice-line-red{color:#C62828;font-weight:700}
   .update-notice-subtitle{font-size:15.5px;font-weight:800;margin:16px 0 8px;line-height:1.5}
   .update-notice-card .btn{width:100%;margin-top:8px}
+  .terms-link{background:none;border:none;padding:0;margin:0;color:var(--ink-2);font-size:12.5px;line-height:1.7;text-decoration:underline;cursor:pointer}
 </style>
 <script>
 /* 起動チェック：本体スクリプトが最後まで実行されなかった環境（プレビュー表示など）では、案内バナーを出す */
@@ -696,7 +697,8 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <footer>
     収録問題は第77回（328問）・第76回（328問）・第75回（329問）・第74回（330問）・第73回（330問）・第72回（330問）・第71回（313問）・第70回（329問）・第69回（325問）・第68回（330問）・第67回（330問）・第66回（328問）・第65回（38問）・第64回（38問）の獣医師国家試験問題、合計4,006問です（第65回・第64回はD問題のみを収録しています。本試験で採点除外となった問題は出題対象から外しています）。<br />
     このページは index.html のファイル1つで動作します。<br />
-    <span id="copyIdText" style="font-size:11px"></span>
+    <span id="copyIdText" style="font-size:11px"></span><br />
+    <button type="button" class="terms-link" id="btnTermsOpen">利用条件</button>
   </footer>
 </div>
 
@@ -744,6 +746,14 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <p class="update-notice-title" id="updateNoticeTitle">アップデートのお知らせ</p>
     <div id="updateNoticeBody"></div>
     <button type="button" class="btn" id="btnUpdateNoticeAccept">了承して使う</button>
+  </div>
+</div>
+
+<div class="update-notice" id="termsModal" role="dialog" aria-label="利用条件">
+  <div class="update-notice-card">
+    <p class="update-notice-title" id="termsModalTitle">利用条件</p>
+    <div id="termsModalBody"></div>
+    <button type="button" class="btn" id="btnTermsClose">閉じる</button>
   </div>
 </div>
 
@@ -5037,6 +5047,47 @@ var UPDATE_NOTICE = {
   ],
   termsRedIndexes: [2]
 };
+/* 利用条件の行を UPDATE_NOTICE のデータから描画する共通処理。
+   お知らせ内の利用条件と、フッターの「利用条件」モーダルで共用し、
+   文面は UPDATE_NOTICE.termsLines の一元管理にする。
+   withSubtitle=true のとき小見出し（利用条件）も付ける。 */
+function appendTermsLines(b, withSubtitle){
+  if(!UPDATE_NOTICE.termsLines || !UPDATE_NOTICE.termsLines.length) return;
+  if(withSubtitle){
+    var h = document.createElement("p");
+    h.className = "update-notice-subtitle";
+    h.textContent = UPDATE_NOTICE.termsTitle || "利用条件";
+    b.appendChild(h);
+  }
+  UPDATE_NOTICE.termsLines.forEach(function(line, idx){
+    var tp = document.createElement("p");
+    tp.className = "update-notice-line";
+    if(UPDATE_NOTICE.termsRedIndexes && UPDATE_NOTICE.termsRedIndexes.indexOf(idx) >= 0){
+      tp.className += " update-notice-line-red";
+    }
+    tp.textContent = "・" + line;
+    b.appendChild(tp);
+  });
+}
+/* フッターの「利用条件」リンク用モーダル（閲覧のみ・了承は不要） */
+function showTermsModal(){
+  var ov = document.getElementById("termsModal");
+  if(!ov) return;
+  var t = document.getElementById("termsModalTitle");
+  if(t) t.textContent = UPDATE_NOTICE.termsTitle || "利用条件";
+  var b = document.getElementById("termsModalBody");
+  if(b){ b.innerHTML = ""; appendTermsLines(b, false); }
+  ov.classList.add("show");
+}
+function initTermsModal(){
+  var open = document.getElementById("btnTermsOpen");
+  if(open) open.addEventListener("click", showTermsModal);
+  var close = document.getElementById("btnTermsClose");
+  if(close) close.addEventListener("click", function(){
+    var ov = document.getElementById("termsModal");
+    if(ov) ov.classList.remove("show");
+  });
+}
 function maybeShowUpdateNotice(){
   var ov = document.getElementById("updateNotice");
   if(!ov) return;
@@ -5054,25 +5105,12 @@ function maybeShowUpdateNotice(){
       p.textContent = "・" + line;
       b.appendChild(p);
     });
-    if(UPDATE_NOTICE.termsLines && UPDATE_NOTICE.termsLines.length){
-      var h = document.createElement("p");
-      h.className = "update-notice-subtitle";
-      h.textContent = UPDATE_NOTICE.termsTitle || "利用条件";
-      b.appendChild(h);
-      UPDATE_NOTICE.termsLines.forEach(function(line, idx){
-        var tp = document.createElement("p");
-        tp.className = "update-notice-line";
-        if(UPDATE_NOTICE.termsRedIndexes && UPDATE_NOTICE.termsRedIndexes.indexOf(idx) >= 0){
-          tp.className += " update-notice-line-red";
-        }
-        tp.textContent = "・" + line;
-        b.appendChild(tp);
-      });
-    }
+    appendTermsLines(b, true);
   }
   ov.classList.add("show");
 }
 function initUpdateNotice(){
+  try{ initTermsModal(); }catch(e){}
   var btn = document.getElementById("btnUpdateNoticeAccept");
   if(btn) btn.addEventListener("click", function(){
     lsSet("kt_notice_seen", UPDATE_NOTICE.id);
