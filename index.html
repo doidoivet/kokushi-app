@@ -462,6 +462,13 @@
   .sc-title{font-size:22px;font-weight:800;margin:6px 0 0;color:var(--ok)}
   .sc-msg{font-size:15.5px;font-weight:700;margin:8px 0 0;line-height:1.6}
   .sc-sub{font-size:13.5px;color:var(--ink-2);margin:6px 0 16px}
+  /* Update notice (アップデート後の初回起動だけ表示) */
+  .update-notice{position:fixed;inset:0;z-index:50;background:rgba(46,44,38,.45);display:none;align-items:center;justify-content:center;padding:24px}
+  .update-notice.show{display:flex}
+  .update-notice-card{background:var(--card);border:1px solid var(--line-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;max-width:420px;width:100%}
+  .update-notice-title{font-size:19px;font-weight:800;margin:0 0 12px;line-height:1.5}
+  .update-notice-line{font-size:14.5px;line-height:1.7;margin:0 0 8px;color:var(--ink)}
+  .update-notice-card .btn{width:100%;margin-top:8px}
 </style>
 <script>
 /* 起動チェック：本体スクリプトが最後まで実行されなかった環境（プレビュー表示など）では、案内バナーを出す */
@@ -723,6 +730,14 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <p class="sc-msg" id="scMsg"></p>
     <p class="sc-sub" id="scSub"></p>
     <button type="button" class="btn" id="btnStudyCelebrationClose">ありがとう！</button>
+  </div>
+</div>
+
+<div class="update-notice" id="updateNotice" role="dialog" aria-label="アップデートのお知らせ">
+  <div class="update-notice-card">
+    <p class="update-notice-title" id="updateNoticeTitle">アップデートのお知らせ</p>
+    <div id="updateNoticeBody"></div>
+    <button type="button" class="btn" id="btnUpdateNoticeClose">閉じる</button>
   </div>
 </div>
 
@@ -4949,6 +4964,51 @@ try{ initStudy(); }catch(e){}
 try{ initMaterials(); }catch(e){}
 try{ renderCow(); }catch(e){}
 
+/* ============ アップデートお知らせ ============
+   アップデート後の最初の起動時だけ、お知らせをモーダル表示する。
+   次回のお知らせを出すときは UPDATE_NOTICE の id と title / lines を
+   差し替えるだけ。id が変わると未表示扱いになり、各端末で1回だけ出る。
+   表示済みの id は kt_notice_seen に端末ごと保存する（同期対象外）。
+   ロック画面・名前ゲートより優先はしない（どちらも閉じた後に表示）。 */
+var UPDATE_NOTICE = {
+  id: "2026-12-03-v45",
+  title: "アップデートのお知らせ",
+  lines: [
+    "本番形式が本番どおりのセクション制（必須50分・A〜D各120分）になり、セクションごとに休憩できるようになりました。",
+    "解説内のURLがタップして開けるようになりました。",
+    "資料の名前が短くなりました（培地・疾患・薬理学など）。"
+  ]
+};
+function maybeShowUpdateNotice(){
+  var ov = document.getElementById("updateNotice");
+  if(!ov) return;
+  if(lsGet("kt_locked") === "1") return;
+  if(!(lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "")) return;
+  if(lsGet("kt_notice_seen") === UPDATE_NOTICE.id) return;
+  var t = document.getElementById("updateNoticeTitle");
+  if(t) t.textContent = UPDATE_NOTICE.title;
+  var b = document.getElementById("updateNoticeBody");
+  if(b){
+    b.innerHTML = "";
+    UPDATE_NOTICE.lines.forEach(function(line){
+      var p = document.createElement("p");
+      p.className = "update-notice-line";
+      p.textContent = "・" + line;
+      b.appendChild(p);
+    });
+  }
+  ov.classList.add("show");
+}
+function initUpdateNotice(){
+  var btn = document.getElementById("btnUpdateNoticeClose");
+  if(btn) btn.addEventListener("click", function(){
+    lsSet("kt_notice_seen", UPDATE_NOTICE.id);
+    var ov = document.getElementById("updateNotice");
+    if(ov) ov.classList.remove("show");
+  });
+  maybeShowUpdateNotice();
+}
+
 (function initLink(){
   var cid = document.getElementById("copyIdText");
   if(cid) cid.textContent = "コピーID: " + COPY_ID;
@@ -4973,12 +5033,14 @@ try{ renderCow(); }catch(e){}
       if(ni) ni.value = v;
       renderCow();
       gate.classList.remove("show");
+      maybeShowUpdateNotice();
     });
     gateSyncBtn();
     var savedName = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
     if(!savedName && lsGet("kt_locked") !== "1") gate.classList.add("show");
   })();
   if(lsGet("kt_locked") === "1") showLock();
+  try{ initUpdateNotice(); }catch(e){}
   checkEnabled();
   flushQueue();
   window.addEventListener("online", function(){ checkEnabled(); flushQueue(); });
