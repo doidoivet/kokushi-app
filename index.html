@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
+<meta name="robots" content="noindex, nofollow" />
 <link rel="icon" href="data:," />
 <link rel="manifest" href="manifest.webmanifest" />
 <title>国家試験対策アプリ モバイル版</title>
@@ -156,6 +157,9 @@
   @media(min-width:720px){.qtext{font-size:18.5px}}
   .qimgs{display:grid;gap:10px;margin:0 0 16px}
   .qimgs img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
+  .qimg-wrap{position:relative;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+  .qimg-wrap img.qimg{border:none;border-radius:0}
+  .qimg-wm{position:absolute;right:6px;bottom:6px;z-index:2;font-size:11px;line-height:1.35;color:rgba(255,255,255,.88);background:rgba(46,44,38,.38);padding:2px 8px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
   .explain .qimgs{margin:12px 0 0}
   .choices{display:grid;gap:10px}
   .choice{
@@ -770,6 +774,47 @@ window.addEventListener("error", function(e){
   note.textContent = "画像を表示できませんでした。ページを再読み込みして、もう一度開いてみてください。";
   if(t.parentNode) t.parentNode.replaceChild(note, t);
 }, true);
+
+/* ============ 画像の透かし（表示上のオーバーレイ） ============
+   問題・解説の画像の右下隅に、この端末の利用者の名前とコピーIDを小さく
+   半透明で重ねる。画像ファイル自体は加工せず表示だけの重ね合わせなので、
+   スクリーンショットを撮ると透かしも一緒に写る。名前もIDも無い場合は出さない。 */
+function ktWatermarkText(){
+  var name = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
+  var id = (lsGet("kt_copyid") || "").replace(/^\s+|\s+$/g, "");
+  var parts = [];
+  if(name) parts.push(name);
+  if(id) parts.push(id);
+  return parts.join(" ");
+}
+function ktApplyWatermarks(){
+  var text = ktWatermarkText();
+  if(!text) return;
+  var imgs = document.querySelectorAll(".qimgs img.qimg");
+  for(var i = 0; i < imgs.length; i++){
+    var img = imgs[i];
+    if(img.getAttribute("data-wm")) continue;
+    img.setAttribute("data-wm", "1");
+    var parent = img.parentNode;
+    if(!parent) continue;
+    var wrap = document.createElement("span");
+    wrap.className = "qimg-wrap";
+    parent.insertBefore(wrap, img);
+    wrap.appendChild(img);
+    var wm = document.createElement("span");
+    wm.className = "qimg-wm";
+    wm.textContent = text;
+    wrap.appendChild(wm);
+  }
+}
+if(window.MutationObserver && document.body){
+  var ktWmTimer = null;
+  new MutationObserver(function(){
+    if(ktWmTimer) return;
+    ktWmTimer = setTimeout(function(){ ktWmTimer = null; ktApplyWatermarks(); }, 80);
+  }).observe(document.body, {childList:true, subtree:true});
+}
+ktApplyWatermarks();
 
 var YEARS = [];
 QUESTIONS.forEach(function(q){ if(YEARS.indexOf(q.year)<0) YEARS.push(q.year); });
