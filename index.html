@@ -271,6 +271,7 @@
   .hl-clear.armed{background:var(--ng-bg);color:var(--ng);border-color:var(--ng)}
   .hl-hint{font-size:11.5px;color:var(--ink-2);line-height:1.5}
   .exp-text{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  .txtlink{color:#1F7A6B;text-decoration:underline;overflow-wrap:anywhere;word-break:break-word}
   mark.hl{border-radius:3px;padding:0 1px;color:inherit;cursor:pointer}
   mark.hl.y{background:#FFE066}
   mark.hl.p{background:#FFC2D4}
@@ -2418,11 +2419,11 @@ function expHtmlWithHl(q, extra){
   var out = "", pos = 0;
   list.forEach(function(h, i){
     if(!h || h.e <= h.s || h.s < pos || h.e > text.length) return;
-    out += escapeHtml(text.slice(pos, h.s));
-    out += '<mark class="hl ' + h.c + '" data-hli="' + i + '">' + escapeHtml(text.slice(h.s, h.e)) + '</mark>';
+    out += textToHtml(text.slice(pos, h.s));
+    out += '<mark class="hl ' + h.c + '" data-hli="' + i + '">' + textToHtml(text.slice(h.s, h.e)) + '</mark>';
     pos = h.e;
   });
-  out += escapeHtml(text.slice(pos));
+  out += textToHtml(text.slice(pos));
   return out;
 }
 function expBodyHtml(q){
@@ -3282,7 +3283,7 @@ function renderQuestion(){
   }
   var html = '<div class="streak-bar" id="streakBar" aria-live="polite" aria-label="'+(streak > 0 ? ("現在 " + streak + "問連続正解中") : "連続正解カウンター")+'">' + streakPillHtml() + soundBtnHtml() + '</div>'
     + '<div class="qmeta"><span class="tag year">'+q.year+'</span><span class="tag">'+q.subject+'</span><span class="tag theme">'+q.section+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+seenTagHtml(q)+srsTagHtml(q)+'</div>'
-    + '<p class="qtext">'+escapeHtml(fmtText(q.q))+'</p>' + imgHtml
+    + '<p class="qtext">'+textToHtml(fmtText(q.q))+'</p>' + imgHtml
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c,i){
@@ -3865,6 +3866,30 @@ document.getElementById("btnReset").addEventListener("click", function(){
 function escapeHtml(s){
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
+/* テキスト中の http/https URL をタップできるリンクにして返す（表示層のみ。バンクのデータ自体は変更しない）。
+   ハイライトのオフセットはテキスト内容基準（toString の長さ）なので、URL を <a> で挟んでも壊れない。 */
+function textToHtml(s){
+  s = String(s == null ? "" : s);
+  var re = /https?:\/\/[A-Za-z0-9\-._~:\/?#[\]@!$&'()*+,;=%]+/g;
+  var out = "", pos = 0, m;
+  while((m = re.exec(s)) !== null){
+    var url = m[0];
+    /* 末尾の約物（文の閉じ括弧・句読点など）はURLに含めない */
+    while(url.length){
+      var last = url.charAt(url.length - 1);
+      if(".,;:!?".indexOf(last) >= 0){ url = url.slice(0, -1); continue; }
+      if(last === ")" && url.split(")").length > url.split("(").length){ url = url.slice(0, -1); continue; }
+      if(last === "]" && url.split("]").length > url.split("[").length){ url = url.slice(0, -1); continue; }
+      break;
+    }
+    if(!url) continue;
+    out += escapeHtml(s.slice(pos, m.index));
+    out += '<a class="txtlink" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
+    pos = m.index + url.length;
+  }
+  out += escapeHtml(s.slice(pos));
+  return out;
+}
 
 /* ================= コピー管理（コピーID・成績送信・無効化チェック） ================= */
 var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeytmrw3h1PjpBzRBeNXk4MY2HL0vOD4K5aWhSEEln4-m0E2w/formResponse";
@@ -4267,7 +4292,7 @@ function f3RenderExamQ(){
     imgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
   }
   var html = '<div class="qmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag">'+escapeHtml(q.subject)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+'</div>'
-    + '<p class="qtext">'+escapeHtml(fmtText(q.q))+'</p>' + imgHtml
+    + '<p class="qtext">'+textToHtml(fmtText(q.q))+'</p>' + imgHtml
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c, i){
