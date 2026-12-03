@@ -4218,14 +4218,20 @@ var F3_SEC_LIMIT = { "必須":50, "A":120, "B":120, "C":120, "D":120 };
 var F3_SEC_NAME = { "必須":"必須問題", "A":"学説試験A", "B":"学説試験B", "C":"実地試験C", "D":"実地試験D" };
 var F3_SEC_ORDER = { "必須":0, "A":1, "B":2, "C":3, "D":4 };
 function f3ExamSections(list){
+  /* セクションはキーごとに1つにまとめる。バンクの並び順では同じセクションが
+     複数の塊に分かれて収録されている年度があり、連続した塊ごとに数えると
+     制限時間が二重に加算されてしまうため。 */
   var secs = [];
-  var cur = null;
+  var byKey = {};
   list.forEach(function(q, i){
-    if(!cur || cur.key !== q.section){
-      cur = { key: q.section, start: i, end: i, minutes: F3_SEC_LIMIT[q.section] || 120 };
-      secs.push(cur);
+    var s = byKey[q.section];
+    if(!s){
+      s = { key: q.section, start: i, end: i, minutes: F3_SEC_LIMIT[q.section] || 120 };
+      byKey[q.section] = s;
+      secs.push(s);
     }
-    cur.end = i;
+    if(i < s.start) s.start = i;
+    if(i > s.end) s.end = i;
   });
   return secs;
 }
