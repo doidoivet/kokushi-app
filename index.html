@@ -4210,15 +4210,29 @@ function f3DoSearch(){
 }
 
 /* ---------- 機能3：模試モード ----------
-   制限時間は本試験の解答時間から算出：必須 50問50分＝1問1分、
-   学説A・B 80問120分＝1問1.5分、実地C・D 60問120分＝1問2分。
-   年度の収録問題数に比例させて合計する（全330問の年度で530分）。 */
-var F3_SEC_MIN = { "必須":1, "A":1.5, "B":1.5, "C":2, "D":2 };
+   制限時間は本試験どおりセクション単位：必須 50分、学説A・B 各120分、実地C・D 各120分。
+   セクションごとにタイマーを分け、セクションが終わるごとに休憩画面をはさむ。
+   次のセクションは本人がボタンを押すまで始まらず、タイマーも進まない。
+   解答・解説は全セクション終了後の結果画面でのみ確認できる（従来どおり）。 */
+var F3_SEC_LIMIT = { "必須":50, "A":120, "B":120, "C":120, "D":120 };
+var F3_SEC_NAME = { "必須":"必須問題", "A":"学説試験A", "B":"学説試験B", "C":"実地試験C", "D":"実地試験D" };
 var F3_SEC_ORDER = { "必須":0, "A":1, "B":2, "C":3, "D":4 };
+function f3ExamSections(list){
+  var secs = [];
+  var cur = null;
+  list.forEach(function(q, i){
+    if(!cur || cur.key !== q.section){
+      cur = { key: q.section, start: i, end: i, minutes: F3_SEC_LIMIT[q.section] || 120 };
+      secs.push(cur);
+    }
+    cur.end = i;
+  });
+  return secs;
+}
 function f3ExamMinutes(list){
   var m = 0;
-  list.forEach(function(q){ m += F3_SEC_MIN[q.section] || 1.5; });
-  return Math.round(m);
+  f3ExamSections(list).forEach(function(s){ m += s.minutes; });
+  return m;
 }
 function f3FmtClock(sec){
   sec = Math.max(0, Math.ceil(sec));
@@ -4233,55 +4247,106 @@ function f3StartExam(year){
   });
   if(!list.length) return;
   if(typeof flushInterrupted === "function") flushInterrupted();
-  var mins = f3ExamMinutes(list);
   f3Exam = {
     year: year, list: list, idx: 0,
     picks: list.map(function(){ return []; }),
     elims: list.map(function(){ return []; }),
     marks: list.map(function(){ return false; }),
-    deadline: Date.now() + mins*60000, startedAt: Date.now(),
+    sections: f3ExamSections(list), secIdx: 0, phase: "ready",
+    deadline: 0, startedAt: Date.now(),
     timer: null, finishArmed: false, quitArmed: false
   };
   var tab = document.getElementById("tab-quiz");
   tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
   showView("quiz");
-  f3Exam.timer = setInterval(f3ExamTick, 500);
+  f3RenderExamReady();
+}
+function f3RenderExamReady(){
+  var ex = f3Exam;
+  if(!ex) return;
+  var sec = ex.sections[ex.secIdx];
+  var isFirst = ex.secIdx === 0;
+  document.getElementById("quizLabel").textContent = "模試（" + ex.year + "）";
+  document.getElementById("quizCount").textContent = isFirst ? "開始前" : "休憩中";
+  document.getElementById("progressBar").style.width = Math.round(sec.start/ex.list.length*100) + "%";
+  var prevHtml = "";
+  if(!isFirst){
+    var prev = ex.sections[ex.secIdx-1];
+    var pc = 0;
+    for(var pi = prev.start; pi <= prev.end; pi++){ if(ex.picks[pi].length) pc++; }
+    prevHtml = '<p>'+escapeHtml(F3_SEC_NAME[prev.key] || prev.key)+' が終わりました（'+pc+' / '+(prev.end-prev.start+1)+' 問回答）。</p>';
+  }
+  var html = '<div class="finish-card">'
+    + '<div class="big" style="font-size:27px">'+escapeHtml(F3_SEC_NAME[sec.key] || sec.key)+'</div>'
+    + prevHtml
+    + '<p>'+(sec.end-sec.start+1)+'問 ・ 制限時間 '+sec.minutes+'分</p>'
+    + '<p class="f3-note">セクション '+(ex.secIdx+1)+' / '+ex.sections.length+'。制限時間はこのセクションだけにかかります。開始するまでタイマーは進みません。解答・解説は全セクションが終わってからまとめて確認できます。</p>'
+    + '<div class="btn-row" style="justify-content:center;margin-top:14px">'
+    + '<button type="button" class="btn" id="f3BeginSec">'+escapeHtml(F3_SEC_NAME[sec.key] || sec.key)+'を開始する</button>'
+    + '<button type="button" class="btn ghost" id="f3QuitReady">'+(ex.quitArmed ? "もう一度押すと中断します（採点されません）" : "中断して戻る")+'</button>'
+    + '</div></div>';
+  document.getElementById("quizBody").innerHTML = html;
+  document.getElementById("f3BeginSec").addEventListener("click", function(){ f3BeginSection(); });
+  var qb = document.getElementById("f3QuitReady");
+  if(qb) qb.addEventListener("click", function(){
+    if(!ex.quitArmed){ ex.quitArmed = true; f3RenderExamReady(); return; }
+    f3StopExamTimer(); f3Exam = null;
+    showView("home");
+  });
+  window.scrollTo({top:0});
+}
+function f3BeginSection(){
+  var ex = f3Exam;
+  if(!ex) return;
+  var sec = ex.sections[ex.secIdx];
+  ex.phase = "running";
+  ex.idx = sec.start;
+  ex.deadline = Date.now() + sec.minutes*60000;
+  ex.finishArmed = false; ex.quitArmed = false;
+  f3StopExamTimer();
+  ex.timer = setInterval(f3ExamTick, 500);
   f3RenderExamQ();
 }
+function f3EndSection(timeout){
+  var ex = f3Exam;
+  if(!ex) return;
+  f3StopExamTimer();
+  if(ex.secIdx >= ex.sections.length - 1){ f3FinishExam(!!timeout); return; }
+  ex.secIdx++;
+  ex.phase = "ready";
+  ex.finishArmed = false; ex.quitArmed = false;
+  f3RenderExamReady();
+}
 function f3ExamTick(){
-  if(!f3Exam) return;
+  if(!f3Exam || f3Exam.phase !== "running") return;
   var remain = (f3Exam.deadline - Date.now())/1000;
   var el = document.getElementById("f3Clock");
   if(el) el.textContent = "残り " + f3FmtClock(remain);
-  if(remain <= 0) f3FinishExam(true);
+  if(remain <= 0) f3EndSection(true);
 }
 function f3StopExamTimer(){ if(f3Exam && f3Exam.timer){ clearInterval(f3Exam.timer); f3Exam.timer = null; } }
 function f3ExamGridHtml(){
   var ex = f3Exam;
+  var sec = ex.sections[ex.secIdx];
   var html = '<div class="f3-grid-wrap">';
-  var lastSec = null;
-  ex.list.forEach(function(q, i){
-    if(q.section !== lastSec){
-      if(lastSec !== null) html += '</div>';
-      html += '<p class="f3-grid-sec">'+escapeHtml(q.section === "必須" ? "必須問題" : q.section + "問題")+'</p><div class="f3-grid">';
-      lastSec = q.section;
-    }
+  html += '<p class="f3-grid-sec">'+escapeHtml(F3_SEC_NAME[sec.key] || sec.key)+'（このセクションの問題だけ表示しています）</p><div class="f3-grid">';
+  for(var i = sec.start; i <= sec.end; i++){
     var cls = "f3-num";
     if(ex.picks[i].length) cls += " answered";
     if(ex.marks[i]) cls += " marked";
     if(i === ex.idx) cls += " current";
-    html += '<button type="button" class="'+cls+'" data-go="'+i+'">'+(i+1)+'</button>';
-  });
-  if(lastSec !== null) html += '</div>';
-  html += '</div>';
+    html += '<button type="button" class="'+cls+'" data-go="'+i+'">'+(i - sec.start + 1)+'</button>';
+  }
+  html += '</div></div>';
   return html;
 }
 function f3RenderExamQ(){
   var ex = f3Exam;
   if(!ex) return;
   var q = ex.list[ex.idx];
+  var sec = ex.sections[ex.secIdx];
   document.getElementById("quizLabel").textContent = "模試（" + ex.year + "）";
-  document.getElementById("quizCount").innerHTML = (ex.idx+1) + " / " + ex.list.length + ' 問 ・ <span id="f3Clock">残り ' + f3FmtClock((ex.deadline - Date.now())/1000) + '</span>';
+  document.getElementById("quizCount").innerHTML = escapeHtml(F3_SEC_NAME[q.section] || q.section) + ' ' + (ex.idx - sec.start + 1) + " / " + (sec.end - sec.start + 1) + ' 問 ・ <span id="f3Clock">残り ' + f3FmtClock((ex.deadline - Date.now())/1000) + '</span>';
   document.getElementById("progressBar").style.width = Math.round(ex.idx/ex.list.length*100) + "%";
   var nums = ["1","2","3","4","5"];
   var multi = isMulti(q);
@@ -4300,13 +4365,13 @@ function f3RenderExamQ(){
   });
   html += '</div>'
     + '<div class="quiz-nav">'
-    + '<button type="button" class="btn secondary" id="f3Prev"'+(ex.idx === 0 ? " disabled" : "")+'>前の問題</button>'
+    + '<button type="button" class="btn secondary" id="f3Prev"'+(ex.idx <= sec.start ? " disabled" : "")+'>前の問題</button>'
     + '<button type="button" class="btn secondary'+(ex.marks[ex.idx] ? " f3-marked" : "")+'" id="f3Mark">見直し'+(ex.marks[ex.idx] ? " ✓" : "")+'</button>'
-    + '<button type="button" class="btn secondary" id="f3Next"'+(ex.idx >= ex.list.length-1 ? " disabled" : "")+'>次の問題</button>'
+    + '<button type="button" class="btn secondary" id="f3Next"'+(ex.idx >= sec.end ? " disabled" : "")+'>次の問題</button>'
     + '</div>'
     + f3ExamGridHtml()
     + '<div class="f3-exam-foot">'
-    + '<button type="button" class="btn" id="f3Finish">'+(ex.finishArmed ? "もう一度押すと採点します" : "採点する")+'</button>'
+    + '<button type="button" class="btn" id="f3Finish">'+(ex.secIdx >= ex.sections.length - 1 ? (ex.finishArmed ? "もう一度押すと採点します" : "採点する") : (ex.finishArmed ? "もう一度押すとセクションを終了します" : "このセクションを終了する"))+'</button>'
     + '<button type="button" class="btn ghost" id="f3Quit">'+(ex.quitArmed ? "もう一度押すと中断します（採点されません）" : "中断して戻る")+'</button>'
     + '</div>';
   document.getElementById("quizBody").innerHTML = html;
@@ -4345,9 +4410,9 @@ function f3RenderExamQ(){
     });
   });
   var prev = document.getElementById("f3Prev");
-  if(prev) prev.addEventListener("click", function(){ if(ex.idx > 0){ ex.idx--; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
+  if(prev) prev.addEventListener("click", function(){ if(ex.idx > sec.start){ ex.idx--; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
   var next = document.getElementById("f3Next");
-  if(next) next.addEventListener("click", function(){ if(ex.idx < ex.list.length-1){ ex.idx++; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
+  if(next) next.addEventListener("click", function(){ if(ex.idx < sec.end){ ex.idx++; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
   var mark = document.getElementById("f3Mark");
   if(mark) mark.addEventListener("click", function(){ ex.marks[ex.idx] = !ex.marks[ex.idx]; f3RenderExamQ(); });
   document.querySelectorAll("#quizBody .f3-num").forEach(function(btn){
@@ -4360,7 +4425,7 @@ function f3RenderExamQ(){
   var fin = document.getElementById("f3Finish");
   if(fin) fin.addEventListener("click", function(){
     if(!ex.finishArmed){ ex.finishArmed = true; ex.quitArmed = false; f3RenderExamQ(); return; }
-    f3FinishExam(false);
+    f3EndSection(false);
   });
   var quit = document.getElementById("f3Quit");
   if(quit) quit.addEventListener("click", function(){
@@ -4486,7 +4551,7 @@ function f3Init(){
       var list = QUESTIONS.filter(function(q){ return q.year === y; });
       var b = document.createElement("button");
       b.className = "pick"; b.type = "button";
-      b.innerHTML = '<span class="t">'+escapeHtml(y)+'</span><span class="m">全'+list.length+'問・制限時間'+f3ExamMinutes(list)+'分</span>';
+      b.innerHTML = '<span class="t">'+escapeHtml(y)+'</span><span class="m">全'+list.length+'問・制限時間'+f3ExamMinutes(list)+'分（セクションごと）</span>';
       b.addEventListener("click", function(){ f3StartExam(y); });
       eg.appendChild(b);
     });
