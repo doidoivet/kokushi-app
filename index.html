@@ -843,9 +843,25 @@ QUESTIONS.forEach(function(q){ if(SUBJECTS.indexOf(q.subject)<0) SUBJECTS.push(q
       問番号が連続するもの同士だけをブロックとする（すでに 1) でブロックに入った問題は除く）。 */
 var QBYKEY = {};
 QUESTIONS.forEach(function(q){ QBYKEY[q.year + "|" + q.section + "|" + q.qnum] = q; });
+var QBYID = {};
+QUESTIONS.forEach(function(q){ QBYID[q.id] = q; });
 var LINK_BLOCKS = []; /* 要素は問番号昇順に並んだ問題オブジェクトの配列（2問以上） */
 var BLOCK_OF = {};    /* 問題ID -> LINK_BLOCKS のインデックス（単独の問題は入らない） */
 (function buildLinkBlocks(){
+  /* 遅延ロード版：連問ブロックは索引（data/index.json）に事前計算済みの所属を使う。
+     索引が無い場合だけ、従来どおり問題文から判定する（フォールバック）。 */
+  if(window.__ktIndexBlocks){
+    window.__ktIndexBlocks.forEach(function(ids){
+      var members = [];
+      ids.forEach(function(id){ var q = QBYID[id]; if(q) members.push(q); });
+      if(members.length < 2) return;
+      members.sort(function(a, b){ return a.qnum - b.qnum; });
+      var idx = LINK_BLOCKS.length;
+      LINK_BLOCKS.push(members);
+      members.forEach(function(q){ BLOCK_OF[q.id] = idx; });
+    });
+    return;
+  }
   var parent = {};
   function find(x){ while(parent[x] !== x){ parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
   function union(a, b){ var ra = find(a), rb = find(b); if(ra !== rb) parent[ra] = rb; }
@@ -2742,12 +2758,24 @@ function bindAnswerToggle(item, q){
       panel.classList.remove("show"); panel.innerHTML = ""; btn.textContent = "答え・解説を見る";
       return;
     }
-    panel.innerHTML = answerPanelHtml(q);
-    bindMemoEditor(panel, q);
-    bindHighlighting(panel, q);
-    bindEvalBtns(panel, q);
-    panel.classList.add("show");
-    btn.textContent = "答え・解説を閉じる";
+    function openPanel(){
+      panel.innerHTML = answerPanelHtml(q);
+      bindMemoEditor(panel, q);
+      bindHighlighting(panel, q);
+      bindEvalBtns(panel, q);
+      panel.classList.add("show");
+      btn.textContent = "答え・解説を閉じる";
+    }
+    /* 遅延ロード：その問題の年度が未取得なら読み込んでから開く */
+    if(!q.__full){
+      panel.innerHTML = '<p class="rbody">読み込み中…</p>';
+      panel.classList.add("show");
+      ktEnsureThen([ktYyOfQ(q)], function(){
+        if(panel.classList.contains("show")) openPanel();
+      });
+      return;
+    }
+    openPanel();
   });
 }
 
@@ -3305,7 +3333,54 @@ function buildHome(){
 }
 
 /* ================= 演習 ================= */
+/* 遅延ロード連携ヘルパー：問題IDの接頭辞（年度番号）を取り出す */
+function ktYyOfQ(q){ return parseInt(String(q && q.id || "").split("-")[0], 10); }
+var ktOverlayTimer = null;
+function ktShowLoadOverlay(show, done, total){
+  var ov = document.getElementById("ktLoading");
+  if(!ov) return;
+  if(show){
+    var msg = document.getElementById("ktLoadMsg");
+    var bar = document.getElementById("ktLoadBarFill");
+    if(msg) msg.textContent = "問題データを読み込み中…（" + done + " / " + total + "年度）";
+    if(bar){ bar.style.background = ""; bar.style.width = (total ? Math.round(done / total * 100) : 0) + "%"; }
+    if(ov.style.display !== "flex" && !ktOverlayTimer){
+      ktOverlayTimer = setTimeout(function(){ ktOverlayTimer = null; ov.style.display = "flex"; }, 150);
+    }
+  } else {
+    if(ktOverlayTimer){ clearTimeout(ktOverlayTimer); ktOverlayTimer = null; }
+    ov.style.display = "none";
+  }
+}
+/* 未取得の年度を先に読み込んでから処理を続ける共通ラッパー */
+function ktEnsureThen(years, thenFn){
+  var uniq = [], seen = {};
+  (years || []).forEach(function(y){ var yy = parseInt(y, 10); if(!isNaN(yy) && !seen[yy]){ seen[yy] = 1; uniq.push(yy); } });
+  var missing = uniq.filter(function(yy){ return !window.ktYearLoaded || !window.ktYearLoaded(yy); });
+  if(!missing.length){ thenFn(); return; }
+  ktShowLoadOverlay(true, 0, missing.length);
+  window.ktEnsureYears(missing, function(d, t){ ktShowLoadOverlay(true, d, t); }).then(function(){
+    ktShowLoadOverlay(false);
+    thenFn();
+  }).catch(function(yy){
+    ktShowLoadOverlay(false);
+    showToast("問題データ（第" + yy + "回）を読み込めませんでした。通信状態を確認して、もう一度お試しください。");
+  });
+}
 function startQuiz(list, label, meta){
+  if(!list || !list.length) return;
+  /* 遅延ロード：このセッションで使う年度のうち未取得のものがあれば先に読み込む。
+     読み込んだ内容は問題オブジェクトに書き込んで保持するので、
+     セッション開始後に通信やパースが発生することはない */
+  var years = [];
+  list.forEach(function(q){ if(q && !q.__full) years.push(ktYyOfQ(q)); });
+  if(years.length){
+    ktEnsureThen(years, function(){ startQuizNow(list, label, meta); });
+    return;
+  }
+  startQuizNow(list, label, meta);
+}
+function startQuizNow(list, label, meta){
   if(!list.length) return;
   if(typeof flushInterrupted === "function") flushInterrupted();
   var f = currentFilter();
@@ -3715,7 +3790,12 @@ function renderResumeBanner(){
     if(session && !session.finished && !(session.meta && session.meta.kind === "srs")){ showView("quiz"); return; }
     if(session && session.meta && session.meta.kind === "srs"){ session = null; }
     var saved = loadProgress();
-    if(saved) restoreSession(saved);
+    if(saved){
+      /* 遅延ロード：続きの問題がある年度を読み込んでから再開する */
+      var years = [];
+      saved.queue.forEach(function(id){ years.push(parseInt(String(id).split("-")[0], 10)); });
+      ktEnsureThen(years, function(){ restoreSession(saved); });
+    }
   });
   document.getElementById("btnDiscardProgress").addEventListener("click", function(){
     if(!(session && !session.finished)){
@@ -4235,6 +4315,15 @@ renderStats = function(){ __f3OrigRenderStats(); f3RenderRadar(); };
 /* ---------- 機能2：キーワード検索（問題文・解説・選択肢・科目・小テーマ） ---------- */
 function f3Norm(s){ return String(s == null ? "" : s).toLowerCase().replace(/[\s　]+/g, ""); }
 function f3DoSearch(){
+  /* 遅延ロード：検索は全年度の本文が対象なので、未取得の年度があれば先に読み込む */
+  var missing = window.ktMissingYears ? window.ktMissingYears() : [];
+  if(missing.length){
+    ktEnsureThen(missing, function(){ f3DoSearchNow(); });
+    return;
+  }
+  f3DoSearchNow();
+}
+function f3DoSearchNow(){
   var input = document.getElementById("searchInput");
   var box = document.getElementById("searchResults");
   if(!input || !box) return;
@@ -4319,6 +4408,11 @@ function f3FmtClock(sec){
   return (h > 0 ? h + ":" : "") + p(m) + ":" + p(s);
 }
 function f3StartExam(year){
+  /* 遅延ロード：その年度を読み込んでから開始する */
+  var yy = parseInt(String(year).replace(/[^0-9]/g, ""), 10);
+  ktEnsureThen([yy], function(){ f3StartExamNow(year); });
+}
+function f3StartExamNow(year){
   var list = QUESTIONS.filter(function(q){ return q.year === year; }).slice().sort(function(a, b){
     var d = (F3_SEC_ORDER[a.section] || 0) - (F3_SEC_ORDER[b.section] || 0);
     return d !== 0 ? d : a.qnum - b.qnum;
@@ -5156,53 +5250,149 @@ function initUpdateNotice(){
   flushQueue();
   window.addEventListener("online", function(){ checkEnabled(); flushQueue(); });
   try{ syncInit(); }catch(e){}
+  /* 遅延ロード連携（ローダ側から呼ばれる）：
+     - ktSessionActive：先読みを演習中に進めないための判定
+     - ktOnYearLoaded：年度データが読み込まれるたびに、ホームの見直し・メモ一覧を
+       描き直す（演習中・入力中・解説を開いている間は邪魔しない） */
+  window.ktSessionActive = function(){ return !!(session && !session.finished); };
+  window.ktOnYearLoaded = function(){
+    if(session) return;
+    var ae = document.activeElement;
+    if(ae && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT")) return;
+    if(document.querySelector(".review-answer.show")) return;
+    try{ buildReview(); }catch(e){}
+    try{ renderSrsBanner(); }catch(e){}
+  };
 })();
 
 }
 
-/* ================= Web版：問題データの読み込み =================
-   問題データは年度別ファイル（data/bank{YY}.json）に分かれている。
-   全年度分を順に読み込んで QUESTIONS を構築してから、従来の初期化
-   （__ktBootApp 内の本体コード）を開始する */
+/* ================= Web版：問題データの読み込み（遅延ロード） =================
+   起動時は軽い索引（data/index.json：全問題のメタ情報と連問ブロックの所属、
+   約134KB）だけを読み込んでアプリを開始する。各年度の問題データ
+   （data/bank{YY}.json?v=版番号）は、その年度を使う場面に入る瞬間に
+   1回だけ読み込み、内容は索引で作った問題オブジェクトに直接書き込んで
+   保持する（解いている最中に通信やパースは発生しない）。
+   起動後はアイドル時間に全年度を先読みしてキャッシュを完成させるので、
+   先読みが終われば従来どおり完全オフラインで使える。
+   年度データの版番号（KT_DATA_VERSIONS）は sw.js の DATA_VERSIONS と
+   必ず同じ値にすること。データを直した年度だけ版番号を上げれば、
+   その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
+   連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
+var KT_DATA_VERSIONS = {"64":24,"65":24,"66":24,"67":24,"68":24,"69":24,"70":24,"71":24,"72":24,"73":24,"74":24,"75":24,"76":24,"77":24};
+var KT_INDEX_VER = 1;
+var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
+var KT_BY_ID = {};
+var ktLoadedYears = {};
+var ktInflight = {};
 if("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")){
   try{ navigator.serviceWorker.register("sw.js").catch(function(){}); }catch(e){}
 }
-(function(){
-  var LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
+function ktFetchJson(url){
+  function attempt(n){
+    return fetch(url).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .catch(function(e){
+        if(n >= 3) throw e;
+        return new Promise(function(res){ setTimeout(res, n === 1 ? 800 : 2000); }).then(function(){ return attempt(n + 1); });
+      });
+  }
+  return attempt(1);
+}
+/* 同時フェッチは最大3本まで（回線を圧迫せず、詰まらせない） */
+var ktPoolActive = 0, ktPoolQueue = [];
+function ktPooled(fn){
+  return new Promise(function(resolve, reject){
+    ktPoolQueue.push({fn:fn, resolve:resolve, reject:reject});
+    ktPoolPump();
+  });
+}
+function ktPoolPump(){
+  while(ktPoolActive < 3 && ktPoolQueue.length){
+    var job = ktPoolQueue.shift();
+    ktPoolActive++;
+    job.fn().then(function(v){ ktPoolActive--; job.resolve(v); ktPoolPump(); },
+                  function(e){ ktPoolActive--; job.reject(e); ktPoolPump(); });
+  }
+}
+function ktLoadYear(yy){
+  return ktPooled(function(){
+    return ktFetchJson("data/bank" + yy + ".json?v=" + KT_DATA_VERSIONS[yy]);
+  }).then(function(list){
+    for(var i = 0; i < list.length; i++){
+      var rec = list[i], stub = KT_BY_ID[rec.id];
+      if(!stub) continue;
+      for(var k in rec) stub[k] = rec[k];
+      stub.__full = true;
+    }
+    ktLoadedYears[yy] = true;
+    if(window.ktOnYearLoaded) try{ window.ktOnYearLoaded(yy); }catch(e){}
+  });
+}
+window.ktYearLoaded = function(yy){ return !!ktLoadedYears[yy]; };
+window.ktMissingYears = function(){ return KT_LOAD_YEARS.filter(function(yy){ return !ktLoadedYears[yy]; }); };
+window.ktEnsureYears = function(years, onProg){
+  var uniq = [], seen = {};
+  (years || []).forEach(function(y){ var yy = parseInt(y, 10); if(!isNaN(yy) && !seen[yy]){ seen[yy] = 1; if(!ktLoadedYears[yy]) uniq.push(yy); } });
   var done = 0;
+  if(onProg) onProg(0, uniq.length);
+  return Promise.all(uniq.map(function(yy){
+    if(!ktInflight[yy]){
+      ktInflight[yy] = ktLoadYear(yy).then(function(){ delete ktInflight[yy]; }, function(e){ delete ktInflight[yy]; throw yy; });
+    }
+    return ktInflight[yy].then(function(){ done++; if(onProg) onProg(done, uniq.length); });
+  })).then(function(){ return true; });
+};
+/* 起動後の先読み：アイドル時間に全年度を新しい順に読み込んでキャッシュを完成させる。
+   演習中・画面が隠れている間・オフラインの間は進めない
+   （解いている最中の動作に影響させないため） */
+function ktStartPrefetch(){
+  var idx = 0;
+  function tick(){
+    if(idx >= KT_LOAD_YEARS.length) return;
+    var busy = false;
+    try{ busy = !!(window.ktSessionActive && window.ktSessionActive()); }catch(e){}
+    if(busy || document.hidden || !navigator.onLine){ setTimeout(tick, 2500); return; }
+    var yy = KT_LOAD_YEARS[idx++];
+    if(ktLoadedYears[yy]){ setTimeout(tick, 50); return; }
+    window.ktEnsureYears([yy]).then(function(){ setTimeout(tick, 400); }, function(){ setTimeout(tick, 2500); });
+  }
+  setTimeout(tick, 2000);
+}
+(function(){
   var msg = document.getElementById("ktLoadMsg");
   var bar = document.getElementById("ktLoadBarFill");
-  function progress(){
-    if(msg) msg.textContent = "問題データを読み込み中…（" + done + " / " + LOAD_YEARS.length + "年度）";
-    if(bar) bar.style.width = Math.round(done / LOAD_YEARS.length * 100) + "%";
-  }
-  function fail(yy){
+  function fail(){
     window.__ktDataLoading = false;
-    if(msg) msg.textContent = "問題データ（第" + yy + "回）を読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。";
+    if(msg) msg.textContent = "問題データを読み込めませんでした。通信状態を確認して、ページを再読み込みしてください。";
     if(bar) bar.style.background = "#B42318";
   }
-  function step(){
-    if(done >= LOAD_YEARS.length){
-      var ov = document.getElementById("ktLoading");
-      if(ov && ov.parentNode) ov.parentNode.removeChild(ov);
-      window.__ktDataLoading = false;
-      __ktBootApp.call(window);
-      return;
-    }
-    var yy = LOAD_YEARS[done];
-    fetch("data/bank" + yy + ".json")
-      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
-      .then(function(list){
-        for(var i = 0; i < list.length; i++) QUESTIONS.push(list[i]);
-        done++;
-        progress();
-        step();
-      })
-      .catch(function(){ fail(yy); });
-  }
-  progress();
-  step();
+  ktFetchJson("data/index.json?v=" + KT_INDEX_VER).then(function(idx){
+    var subjects = idx.subjects || [], themes = idx.themes || [];
+    var groups = {};
+    (idx.rows || []).forEach(function(r){
+      var stub = {
+        id: r[0],
+        year: "第" + r[1] + "回",
+        section: r[2],
+        qnum: r[3],
+        subject: subjects[r[4]],
+        theme: themes[r[5]],
+        __full: false
+      };
+      QUESTIONS.push(stub);
+      KT_BY_ID[stub.id] = stub;
+      if(r[6] != null && r[6] >= 0){ (groups[r[6]] = groups[r[6]] || []).push(r[0]); }
+    });
+    var blocks = [];
+    Object.keys(groups).sort(function(a, b){ return a - b; }).forEach(function(k){ blocks.push(groups[k]); });
+    window.__ktIndexBlocks = blocks;
+    var ov = document.getElementById("ktLoading");
+    if(ov) ov.style.display = "none";
+    window.__ktDataLoading = false;
+    __ktBootApp.call(window);
+    ktStartPrefetch();
+  }).catch(function(){ fail(); });
 })();
 </script>
 </body>
