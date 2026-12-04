@@ -1,29 +1,40 @@
 /* 国家試験対策アプリ Web版 Service Worker
-キャッシュは3つに分け、本体用・データ用は世代付きの名前で運用する：
-- 本体用キャッシュ（CORE_CACHE）：index.html などアプリ本体用。
-- データ用キャッシュ（DATA_CACHE）：問題データ（data/*.json。正解・解説もこの中）専用。
+キャッシュは3つに分ける：
+- 本体用キャッシュ（CORE_CACHE）：index.html などアプリ本体用。世代付き。
+- データ用キャッシュ（DATA_CACHE）：問題データ（data/*.json）専用。
+  2026-12-04 からは「年度ごとの版番号」方式：アプリは各年度ファイルを
+  data/bank{YY}.json?v={版番号} で要求する。版番号は index.html の
+  KT_DATA_VERSIONS とこのファイルの DATA_VERSIONS に同じ値を書く。
+  データを直した年度だけ版番号を上げれば、その年度だけが
+  再ダウンロードされ、他の年度はキャッシュがそのまま使われる。
+  （旧方式はデータ全体で1つの世代名だったため、1年度の修正でも
+  全員が全年度・約100MBを落とし直していた。）
 - 資料用キャッシュ（MATERIALS_CACHE）：資料PDF（materials/*.pdf）専用。
-  世代は付けず、本体・データの世代が上がっても削除しない（PDFはファイル名が
+  世代は付けず、本体・データの更新でも削除しない（PDFはファイル名が
   変わらない限り内容が変わらない前提。差し替えるときはファイル名も変える）。
-  開いたPDFからキャッシュされ、次回からはオフラインでも開ける。
 
-
-- 本体（index.html 等）だけを更新して push するときは、CORE_CACHE の世代だけを上げる。
-データ用キャッシュはそのまま残るので、利用者はデータを再ダウンロードしない。
-- 問題データ（data/*.json）を更新して push するときは、必ず DATA_CACHE の世代も上げる。
-旧世代のデータ用キャッシュは activate 時にコピーせず削除され、次回アクセスで
-新しいデータだけがダウンロードし直される（古い問題・解説が残らないようにするため）。
-- 旧来の単一キャッシュ（kt-web-v1）からの移行コピーは、データ用キャッシュが
-新規作成される初回だけ行う。
+- 本体（index.html 等）だけを更新するときは CORE_CACHE の世代だけを上げる。
+- 問題データを更新するときは、直した年度の版番号だけを
+  index.html の KT_DATA_VERSIONS とこのファイルの DATA_VERSIONS の
+  両方で上げる（両方に同じ値を書くこと）。索引（data/index.json）の
+  中身（科目・テーマ・連問ブロック等）が変わるときは索引を作り直し、
+  index.html の KT_INDEX_VER も上げる。
+- 旧世代のデータ用キャッシュ（kt-data-v24 以前）からは、初回の
+  activate で中身を引き継ぐ（利用者に再ダウンロードさせないため）。
+  引き継いだデータは全年度とも版番号24として扱う（v24 時点の内容と
+  一致するため）。
 
 アプリ本体は network-first（オンラインなら常に最新を取得してキャッシュも更新し、
-オフライン時のみキャッシュを返す）。問題データは cache-first。
+オフライン時のみキャッシュを返す）。問題データは cache-first（URL の
+クエリ＝版番号まで含めて一致を判定する）。
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
-var CORE_CACHE = "kt-core-v50";
-var DATA_CACHE = "kt-data-v24";
+var CORE_CACHE = "kt-core-v51";
+var DATA_CACHE = "kt-data-y1";
 var MATERIALS_CACHE = "kt-materials-v1";
-var LEGACY_CACHE = "kt-web-v1";
+var PREV_DATA_CACHE = "kt-data-v24";
+var DATA_VERSIONS = {"64":24,"65":24,"66":24,"67":24,"68":24,"69":24,"70":24,"71":24,"72":24,"73":24,"74":24,"75":24,"76":24,"77":24};
+var INDEX_VER = 1;
 var CORE_FILES = [
 "./",
 "./index.html",
@@ -52,31 +63,47 @@ return self.skipWaiting();
 
 self.addEventListener("activate", function (e) {
 e.waitUntil(
-caches.has(DATA_CACHE).then(function (dataExists) {
-return caches.keys().then(function (keys) {
-var migrate = Promise.resolve();
-/* 移行コピーはデータ用キャッシュが新規作成される初回のみ。
-旧単一キャッシュ（kt-web-v1）の問題データだけを引き継ぐ。
-データ世代が上がった場合は、旧世代のデータをコピーしない。 */
-if (!dataExists && keys.indexOf(LEGACY_CACHE) >= 0) {
-migrate = caches.open(LEGACY_CACHE).then(function (old) {
-return caches.open(DATA_CACHE).then(function (dataCache) {
+caches.open(DATA_CACHE).then(function (dataCache) {
+return dataCache.keys().then(function (existing) {
+/* 旧世代データ用キャッシュ（kt-data-v24）からの引き継ぎは、
+新しいデータ用キャッシュにまだ何も無い初回だけ行う */
+if (existing.length > 0) return null;
+return caches.open(PREV_DATA_CACHE).then(function (old) {
 return old.keys().then(function (reqs) {
 return Promise.all(reqs.map(function (req) {
-if (!isDataPath(new URL(req.url).pathname)) return null;
+var m = /bank(\d+)\.json$/.exec(new URL(req.url).pathname);
+if (!m) return null;
+var yy = m[1];
+if (DATA_VERSIONS[yy] == null) return null;
 return old.match(req).then(function (res) {
-if (res) return dataCache.put(req, res);
-return null;
+if (!res) return null;
+var url = new URL(req.url);
+url.search = "?v=" + DATA_VERSIONS[yy];
+return dataCache.put(url.toString(), res);
 });
 }));
 });
 });
-});
+}).then(function () {
+/* 版番号が進んだ年度の古いエントリと、古い索引を掃除する */
+return dataCache.keys().then(function (reqs) {
+return Promise.all(reqs.map(function (req) {
+var url = new URL(req.url);
+var v = parseInt((url.searchParams.get("v") || ""), 10);
+var m = /bank(\d+)\.json$/.exec(url.pathname);
+if (m) {
+if (DATA_VERSIONS[m[1]] != null && v !== DATA_VERSIONS[m[1]]) return dataCache.delete(req);
+return null;
 }
-return migrate.then(function () {
-/* 現在の本体用・データ用・資料用以外のキャッシュ（旧世代含む）はすべて削除する。
-データ世代が同じ間は DATA_CACHE は keys に残り、削除対象にならない。
-資料用キャッシュは世代を持たず、常に残す。 */
+if (/index\.json$/.exec(url.pathname)) {
+if (!isNaN(v) && v !== INDEX_VER) return dataCache.delete(req);
+}
+return null;
+}));
+});
+}).then(function () {
+/* 現在の本体用・データ用・資料用以外のキャッシュ（旧世代含む）はすべて削除する */
+return caches.keys().then(function (keys) {
 return Promise.all(keys.map(function (k) {
 if (k!== CORE_CACHE && k!== DATA_CACHE && k!== MATERIALS_CACHE) return caches.delete(k);
 return null;
@@ -101,10 +128,12 @@ if (e.request.method!== "GET") return;
 if (url.indexOf(self.location.origin)!== 0) return;
 var pathname = new URL(url).pathname;
 if (isDataPath(pathname)) {
-/* 問題データはデータ用キャッシュで cache-first */
+/* 問題データはデータ用キャッシュで cache-first。
+版番号（クエリ）まで含めて一致を判定するので、版が上がった年度だけ
+キャッシュに無く、自動で取り直しになる */
 e.respondWith(
 caches.open(DATA_CACHE).then(function (cache) {
-return cache.match(e.request, { ignoreSearch: true}).then(function (hit) {
+return cache.match(e.request).then(function (hit) {
 if (hit) return hit;
 return fetch(e.request).then(function (res) {
 if (res && res.ok) cache.put(e.request, res.clone());
