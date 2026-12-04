@@ -3405,7 +3405,7 @@ function startQuizNow(list, label, meta){
   }
   /* 連問はブロック単位で並べる（ランダム系でもブロック内は問番号順に連番で出る） */
   var ordered = orderWithBlocks(pool, meta);
-  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[], elims:{}, deferred:{}, blockReview:null, streakAtBlockStart:null };
+  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, reportedCount:0, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[], elims:{}, deferred:{}, blockReview:null, streakAtBlockStart:null };
   streak = 0; maxStreak = 0; soundEnabled = true;
   var tab = document.getElementById("tab-quiz");
   tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
@@ -3722,8 +3722,9 @@ function renderFinish(){
   /* 演習時間を累計へ反映し、10時間の節目に達していれば称賛を表示（レポートには反映後の累計を含める） */
   checkpointSessionTime();
   checkStudyMilestone();
-  /* 見直し（チェックした問題）と間違えた問題だけのセッションは、復習扱いとして成績送信しない */
-  if(!session.reported && !(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs"))){ session.reported = true; try{ enqueueReport(buildSessionReport(true)); }catch(e){} }
+  /* 見直し（チェックした問題）と間違えた問題だけのセッションは、復習扱いとして成績送信しない（sendPendingReport 内で除外）。
+     中断時に一部送信済みの場合は、未送信分だけを補足レポートとして送る（その場合モード名は「通し」にしない） */
+  try{ sendPendingReport((session.reportedCount || 0) === 0); }catch(e){}
 }
 
 /* ================= 演習の途中経過の保存・再開（端末内： kt_progress） =================
@@ -3736,7 +3737,7 @@ function saveProgress(){
     v:1, savedAt:Date.now(),
     label:session.label, meta:session.meta || null,
     queue:session.queue, idx:session.idx,
-    answers:session.answers, reported:!!session.reported,
+    answers:session.answers, reportedCount:(session.reportedCount || 0), reported:((session.reportedCount || 0) > 0 && (session.reportedCount || 0) >= session.answers.length),
     filterSuffix:session.filterSuffix || "",
     locked:!!session.locked, lastAnswer:session.lastAnswer || null, picked:session.picked || [],
     elims:session.elims || {}, deferred:session.deferred || null, blockReview:session.blockReview || null, streakAtBlockStart:(session.streakAtBlockStart != null ? session.streakAtBlockStart : null),
@@ -3757,7 +3758,7 @@ function loadProgress(){
         try{
           if(!d.reported && d.answers && d.answers.length){
             var keepSession = session;
-            session = { queue: d.queue, idx: d.idx, label: d.label, meta: d.meta || null, locked: false, answers: d.answers || [], startedAt: 0, reported: false, finished: false, filterSuffix: d.filterSuffix || "", deferred: d.deferred || null };
+            session = { queue: d.queue, idx: d.idx, label: d.label, meta: d.meta || null, locked: false, answers: d.answers || [], startedAt: 0, reported: !!d.reported, reportedCount: reportedCountOf(d), finished: false, filterSuffix: d.filterSuffix || "", deferred: d.deferred || null };
             flushInterrupted();
             session = keepSession;
           }
@@ -3801,7 +3802,7 @@ function renderResumeBanner(){
     if(!(session && !session.finished)){
       var saved = loadProgress();
       if(saved){
-        session = { queue:saved.queue, idx:saved.idx, label:saved.label, meta:saved.meta || null, locked:false, answers:saved.answers || [], startedAt:Date.now(), reported:!!saved.reported, finished:false, deferred: saved.deferred || null };
+        session = { queue:saved.queue, idx:saved.idx, label:saved.label, meta:saved.meta || null, locked:false, answers:saved.answers || [], startedAt:Date.now(), reported:!!saved.reported, reportedCount:reportedCountOf(saved), finished:false, deferred: saved.deferred || null };
         flushInterrupted();
         session = null;
       }
@@ -3825,7 +3826,7 @@ function restoreSession(d){
   var restoredQueue = d.queue.slice();
   var repairedQueue = repairQueueTail(restoredQueue, d.idx);
   if(repairedQueue[d.idx] === restoredQueue[d.idx]) restoredQueue = repairedQueue;
-  session = { queue:restoredQueue, idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[], elims:d.elims || {}, deferred:d.deferred || {}, blockReview:d.blockReview || null, streakAtBlockStart:(d.streakAtBlockStart != null ? d.streakAtBlockStart : null) };
+  session = { queue:restoredQueue, idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, reportedCount:reportedCountOf(d), finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[], elims:d.elims || {}, deferred:d.deferred || {}, blockReview:d.blockReview || null, streakAtBlockStart:(d.streakAtBlockStart != null ? d.streakAtBlockStart : null) };
   answerLog = (d.answerLog || []).map(function(h){
     return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:new Date(h.at) };
   });
@@ -4187,15 +4188,42 @@ function flushInterrupted(){
   commitAllPendingDeferred();
   if(session && !session.finished) checkpointSessionTime();
   checkStudyMilestone();
-  if(session && session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs")){ session.reported = true; return; }
-  if(session && !session.reported && !session.finished && session.answers && session.answers.length>0){
-    session.reported = true;
-    try{ enqueueReport(buildSessionReport(false)); }catch(e){}
-  }
+  if(!session || session.finished) return;
+  try{ sendPendingReport(false); }catch(e){}
 }
-function buildSessionReport(completed){
+/* 成績送信は「何問目まで送信済みか（session.reportedCount）」で管理する。
+   中断時の部分送信→再開→完了の流れでも、未送信分の回答だけが補足レポートとして
+   送られ、送信済み分が二重に送られることはない（旧仕様は reported フラグ1つで
+   管理していたため、部分送信後に完了しても残りが永遠に送られなかった）。 */
+function sendPendingReport(completed){
+  if(!session || !session.answers) return;
+  /* 見直し・間違えた問題だけ・SRS復習は復習扱いとして成績送信しない */
+  if(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs")){
+    session.reportedCount = session.answers.length;
+    session.reported = true;
+    return;
+  }
+  var from = session.reportedCount || 0;
+  if(session.answers.length <= from){ session.reported = session.answers.length > 0; return; }
+  /* 一部送信済みの続きは「通し」扱いにしない（年度別の通し集計を壊さないため） */
+  var rep = buildSessionReport(!!completed && from === 0, from);
+  session.reportedCount = session.answers.length;
+  session.reported = true;
+  enqueueReport(rep);
+}
+/* 保存データ（kt_progress）から送信済み回答数を復元する。
+   新形式は reportedCount をそのまま使う。旧形式（reportedCount 無し）で
+   reported=true の場合は「保存時点の回答はすべて送信済み」として扱い、
+   二重送信を防ぐ（旧仕様の部分送信は送信時点の全回答を送っていたため）。 */
+function reportedCountOf(d){
+  var n = (d.answers || []).length;
+  if(typeof d.reportedCount === "number" && isFinite(d.reportedCount)) return Math.max(0, Math.min(Math.floor(d.reportedCount), n));
+  return d.reported ? n : 0;
+}
+function buildSessionReport(completed, fromIdx){
+  var sentAnswers = session.answers.slice(fromIdx || 0);
   var bySub = {};
-  session.answers.forEach(function(a){
+  sentAnswers.forEach(function(a){
     if(!bySub[a.subject]) bySub[a.subject] = {t:0, c:0};
     bySub[a.subject].t++;
     if(a.correct) bySub[a.subject].c++;
@@ -4204,9 +4232,9 @@ function buildSessionReport(completed){
     var d = bySub[s];
     return s + " " + d.c + "/" + d.t + "（" + Math.round(d.c/d.t*100) + "%）";
   });
-  var total = session.answers.length;
+  var total = sentAnswers.length;
   var correct = 0;
-  session.answers.forEach(function(a){ if(a.correct) correct++; });
+  sentAnswers.forEach(function(a){ if(a.correct) correct++; });
   var name = (lsGet("kt_name") || "").replace(/^\s+|\s+$/g, "");
   return {
     name: (name || "名前未入力") + "（コピーID: " + COPY_ID + "）",
@@ -4626,10 +4654,11 @@ function f3FinishExam(timeout){
   for(var li = logEntries.length - 1; li >= 0; li--) answerLog.unshift(logEntries[li]);
   updateSummary();
   /* 成績送信は通常モードと同じ仕組み（モード名「模試（第○回）」） */
-  session = { queue: ex.list.map(function(q){ return q.id; }), idx: ex.list.length - 1, label: "模試（" + ex.year + "）", meta: { kind: "exam", year: ex.year }, locked: false, answers: answers, startedAt: ex.startedAt, reported: false, finished: true, filterSuffix: "", lastAnswer: null, picked: [] };
+  session = { queue: ex.list.map(function(q){ return q.id; }), idx: ex.list.length - 1, label: "模試（" + ex.year + "）", meta: { kind: "exam", year: ex.year }, locked: false, answers: answers, startedAt: ex.startedAt, reported: false, reportedCount: 0, finished: true, filterSuffix: "", lastAnswer: null, picked: [] };
   checkpointSessionTime();
   checkStudyMilestone();
   session.reported = true;
+  session.reportedCount = answers.length;
   try{ enqueueReport(buildSessionReport(true)); }catch(e){}
   var result = { year: ex.year, list: ex.list, picks: ex.picks, marks: ex.marks, answers: answers, timeout: !!timeout };
   f3Exam = null;
