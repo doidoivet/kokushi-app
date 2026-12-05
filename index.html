@@ -2291,7 +2291,7 @@ function bindMemoEditor(root, q){
    1文ずつ表示する（stmtBreakPositions。誤爆防止のため、a→b→c…と連続するマーカーが
    3つ以上そろった並びに限る。マーカーの直前が開き括弧の場合は括弧の前に挿入し、
    括弧と内容を分離しない）。また、開き括弧で終わる行と閉じ括弧で始まる行の間の
-   改行は、禁則処理として表形式区間内でも取り除く（括弧の分離防止）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。判定語は「正解」「不正解」も「正」「誤」と同等に扱い、番号行・判定行・本文の3行ブロックの前後の改行を保持する（判定語だけの行が表形式区間の外にある場合に本文と連結してしまう不揃いを防ぐ）。また、「【原因】」のような見出しだけの行は前後の改行を保持し、「用語・・・定義」の形の定義行（・・・より後ろが20字以内の場合）は後ろの改行を保持する（文末の句点がないため定義行同士が連結してしまうのを防ぐ。・・・の後ろが長い散文の行は対象外）。「解説」だけの行も前の改行を保持する。さらに、行頭が短いラベル＋「：」で始まる項目行（牛：／治療：など、ラベルは8字以内で句読点・中点・括弧を含まないもの）の前では改行を保持し（項目行が前行に連結してしまうのを防ぐ）、「＋αポイント」のような短い見出し行（＋で始まり15字以内で句点を含まない行。＋RNAのような文中表記は除く）の前後の改行も保持する。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。computeReflow は整形前後の
+   改行は、禁則処理として表形式区間内でも取り除く（括弧の分離防止）。さらに、選択肢ごとの正誤マーカーについては、「1.」「正」「本文」のように行に分かれている場合は正／誤の前後の改行を保持し、「1．正本文…」と同一行に連結している場合は正／誤の直後に改行を挿入して形式をそろえる（seigoBreakPositions。正しい／正解／誤り／誤嚥など語の始まりは対象外）。判定語は「正解」「不正解」も「正」「誤」と同等に扱い、番号行・判定行・本文の3行ブロックの前後の改行を保持する（判定語だけの行が表形式区間の外にある場合に本文と連結してしまう不揃いを防ぐ）。また、「【原因】」のような見出しだけの行は前後の改行を保持し、「用語・・・定義」の形の定義行（・・・より後ろが20字以内の場合）は後ろの改行を保持する（文末の句点がないため定義行同士が連結してしまうのを防ぐ。・・・の後ろが長い散文の行は対象外）。「解説」だけの行も前の改行を保持する。さらに、行頭が短いラベル＋「：」で始まる項目行（牛：／治療：など、ラベルは8字以内で句読点・中点・括弧を含まないもの）の前では改行を保持し（項目行が前行に連結してしまうのを防ぐ）、「＋αポイント」のような短い見出し行（＋で始まり15字以内で句点を含まない行。＋RNAのような文中表記は除く）の前後の改行も保持する。行が「備考」だけの場合は、次の行の先頭に全角スペースを挿入する（bikoSpacePositions）。さらに、番号付き見出し行（「5．カルプロフェン中毒」など）、「・項目名」だけの行、番号だけの行の次にある題名行、記号＋見出しだけの行（◎／●／※など）については後ろの改行を保持し（見出しや項目名が本文と連結しないようにするため）、次の行が「用語…定義」形式で始まる場合も前の改行を保持する（用語リストの項目同士が連結しないようにするため）。computeReflow は整形前後の
    文字オフセット対応表も返す（解説ハイライトの保存オフセットは整形前のテキスト基準なので、
    表示時に変換する）。 */
 /* 「＋αポイント」のような短い見出し行かどうかを判定する。
@@ -2299,6 +2299,56 @@ function bindMemoEditor(root, q){
    文末の句点を含む行（＋で始まる通常文）も対象外。 */
 function isPlusHeading(t){
   return t.length <= 15 && t.charAt(0) === "＋" && !/[A-Za-z]/.test(t.charAt(1)) && t.indexOf("。") < 0;
+}
+
+/* 番号付き見出し行（「5．カルプロフェン中毒」のような、番号＋短い題名だけの行）かどうか。
+   数値だけの行（「0.3以下」など）や文の途中とみられる行は対象外。 */
+function isNumberedHeading(t){
+  var m = /^[0-9０-９]+[．.、](.+)$/.exec(t);
+  if(!m) return false;
+  var rest = m[1].replace(/^\\s+|\\s+$/g, "");
+  if(rest === "" || /^[0-9０-９]/.test(rest)) return false;
+  if(t.length > 25) return false;
+  return isTitleLine(rest);
+}
+/* 見出し・項目名とみられる短い行かどうか（文の途中の断片は除外する）。 */
+function isTitleLine(t){
+  if(t === "" || t.length > 22) return false;
+  if(/[。！？]/.test(t)) return false;
+  if(/[、，]$/.test(t)) return false;
+  if(/(ある|いる|する|なる|れる|ない|ます|です|であ|した|して|され|こと|もの|ため|ので|から|けど|が|を|に|へ|と|は|も|や|の|で|し|く|う|る|た|て)$/.test(t)) return false;
+  return true;
+}
+/* 「用語…定義」形式の行頭かどうか（「画像A…」「圧迫骨折…」など）。
+   次の行がこの形式で始まる場合は、前の行との改行を保持する。 */
+function isDotsTermStart(t){
+  var idx = t.indexOf("…");
+  if(idx < 1 || idx > 20) return false;
+  var head = t.slice(0, idx);
+  if(/[、。！？]/.test(head)) return false;
+  if(/(は|が|を|に|へ|と|の|で|し|て|た|る|く|い|な|か|も|や|ど|ば|じ|ず|ぬ|れ|せ|け|げ|め)$/.test(head)) return false;
+  return true;
+}
+/* 「◎多剤併用化学療法」「●チアミン（ビタミンB1）」「※公定法とは」のような、
+   記号＋見出しだけの行かどうか。記号単独の判定行（○/×）も見出し扱いにする。 */
+function isSymbolHeading(t){
+  var m = /^([◎○●▲△■□◆◇★☆※])\s*(.*)$/.exec(t);
+  if(!m) return false;
+  var rest = m[2].replace(/^\s+|\s+$/g, "");
+  if(rest === "") return m[1] === "○" || m[1] === "×" || m[1] === "〇" || m[1] === "✕";
+  if(t.length > 24) return false;
+  if(/[。！？]/.test(rest)) return false;
+  if(/^[（(]/.test(rest)) return false;
+  if(/(について|とは)$/.test(rest)) return true;
+  if(m[1] === "※") return !/(て|し|た|る|く|い|な|か|ど|ば|れ|せ)$/.test(rest);
+  return isTitleLine(rest);
+}
+/* 「・エチレングリコール」のような箇条書きの項目名だけの行かどうか。 */
+function isBulletItemName(t){
+  if(t.charAt(0) !== "・") return false;
+  if(t.length > 18) return false;
+  if(t.indexOf("による") >= 0) return false;
+  return isTitleLine(t.slice(1));
 }
 function computeReflowCore(raw){
   raw = String(raw == null ? "" : raw);
@@ -2342,6 +2392,11 @@ function computeReflowCore(raw){
     else if(nxtTrim === "解説") join = false;
     else if(!/、$|，$/.test(curT) && /^[^：:、。！？・（［【\s]{1,8}：/.test(nxtT)) join = false;
     else if(isPlusHeading(curTrim) || isPlusHeading(nxtTrim)) join = false;
+    else if(isNumberedHeading(curTrim) && !/^[、，]/.test(nxtT)) join = false;
+    else if(isBulletItemName(curTrim) && nxtT.charAt(0) !== "・" && !/^[、，]/.test(nxtT)) join = false;
+    else if(i > 0 && /^[0-9０-９]+[．.、]$/.test(lines[i - 1].replace(/^\\s+|\\s+$/g, "")) && isTitleLine(curTrim) && !/^[、，]/.test(nxtT)) join = false;
+    else if(isDotsTermStart(nxtT) && !/[、，]$/.test(curT)) join = false;
+    else if(isSymbolHeading(curTrim) && !/^[、，]/.test(nxtT)) join = false;
     /* 禁則処理：直前の行が開き括弧で終わる場合と、次の行が閉じ括弧で始まる場合は、
        表形式区間内であっても改行を保持しない（括弧が内容から分離してしまうため）。
        どちらかが空行の場合は段落区切りとして上のルールどおり保持する。 */
@@ -5322,7 +5377,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":24,"65":24,"66":25,"67":25,"68":25,"69":26,"70":26,"71":27,"72":28,"73":29,"74":28,"75":29,"76":27,"77":29};
+var KT_DATA_VERSIONS = {"64":24,"65":24,"66":25,"67":25,"68":25,"69":26,"70":26,"71":27,"72":28,"73":29,"74":28,"75":29,"76":27,"77":30};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
