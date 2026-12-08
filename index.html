@@ -308,6 +308,11 @@
   .memo-text{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:96px}
   .review-answer .memo-text{background:var(--card-2)}
   .memo-text:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
+  .memo-view-wrap{margin-top:12px}
+  .memo-hlbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 6px}
+  .memo-view{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+  .review-answer .memo-view{background:var(--card-2)}
+  .memo-text-view{white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.7}
   .memo-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
   .memo-imgs:empty{margin-top:0}
   @media(max-width:520px){.memo-imgs{grid-template-columns:1fr 1fr}}
@@ -2194,16 +2199,33 @@ function showToast(msg){
 var MEMO_MAX_TEXT = 4000;
 var MEMO_MAX_IMGS = 6;
 function loadMemos(){ try{ return JSON.parse(lsGet("kt_memos") || "{}"); }catch(e){ return {}; } }
+function sanitizeMemoHl(hl, textLen){
+  if(!Array.isArray(hl)) return [];
+  var list = hl.filter(function(h){
+    return h && typeof h.s === "number" && typeof h.e === "number" && h.s >= 0 && h.e > h.s && h.e <= textLen
+      && HL_COLORS.some(function(c){ return c.k === h.c; });
+  }).map(function(h){ return {s:h.s, e:h.e, c:h.c}; }).sort(function(a, b){ return a.s - b.s; });
+  var out = [], pos = 0;
+  list.forEach(function(h){ if(h.s >= pos){ out.push(h); pos = h.e; } });
+  return out;
+}
 function getMemo(id){
   var m = loadMemos()[id];
-  return m ? {text:(m.text||""), images:(m.images||[]).slice()} : {text:"", images:[]};
+  if(!m) return {text:"", images:[], hl:[]};
+  var text = m.text || "";
+  return {text:text, images:(m.images||[]).slice(), hl:sanitizeMemoHl(m.hl, text.length)};
 }
 function saveMemo(id, memo){
   var all = loadMemos();
   var text = (memo.text || "").slice(0, MEMO_MAX_TEXT);
   var images = (memo.images || []).slice(0, MEMO_MAX_IMGS);
+  var hl = sanitizeMemoHl(memo.hl, text.length);
   if(!text && !images.length){ delete all[id]; }
-  else { all[id] = {text:text, images:images, updatedAt:new Date().toISOString()}; }
+  else {
+    var rec = {text:text, images:images, updatedAt:new Date().toISOString()};
+    if(hl.length) rec.hl = hl;
+    all[id] = rec;
+  }
   try{ localStorage.setItem("kt_memos", JSON.stringify(all)); return true; }
   catch(e){ return false; }
 }
@@ -2228,6 +2250,7 @@ function memoEditorHtml(){
   return '<div class="memo">'
     + '<div class="memo-head"><span class="memo-title">マイメモ</span><span class="memo-status"></span></div>'
     + '<textarea class="memo-text" maxlength="'+MEMO_MAX_TEXT+'" rows="4" placeholder="この問題についてのメモを書けます"></textarea>'
+    + '<div class="memo-view-wrap" hidden><div class="memo-hlbar"></div><div class="memo-view"><span class="memo-text-view"></span></div></div>'
     + '<div class="memo-imgs"></div>'
     + '<div class="memo-actions"><label class="btn secondary memo-add">画像を追加<input type="file" class="memo-file" accept="image/*" multiple hidden /></label><span class="memo-count"></span></div>'
     + '<p class="memo-note">画像は最大'+MEMO_MAX_IMGS+'枚まで。コピーした画像をテキスト欄に貼り付けても追加できます。メモはこの端末に保存されます。</p>'
@@ -2264,8 +2287,12 @@ function bindMemoEditor(root, q){
   ta.value = memo.text;
   var timer = null;
   function persist(){
+    /* 表示ビュー側で付けたマーカーは保存データ側が新しい。テキストが同じなら保存済みマーカーを取り込む */
+    var stored = getMemo(q.id);
+    if(stored.text === memo.text) memo.hl = stored.hl;
     var ok = saveMemo(q.id, memo);
     status.textContent = ok ? "保存しました" : "保存できませんでした（端末の容量不足の可能性があります）";
+    renderMemoView(box, q);
   }
   function renderImgs(){
     grid.innerHTML = memo.images.map(function(src, i){
@@ -2291,7 +2318,9 @@ function bindMemoEditor(root, q){
     });
   }
   ta.addEventListener("input", function(){
-    memo.text = ta.value;
+    var nt = ta.value;
+    memo.hl = remapMemoHl(memo.text, memo.hl, nt);
+    memo.text = nt;
     if(timer) clearTimeout(timer);
     timer = setTimeout(persist, 400);
   });
@@ -2300,7 +2329,123 @@ function bindMemoEditor(root, q){
   });
   fileInput.addEventListener("change", function(){ addFiles(fileInput.files); fileInput.value = ""; });
   renderImgs();
+  renderMemoView(box, q);
+  bindMemoHighlighting(box, q);
 }
+/* ================= メモのマーカー（ハイライト。メモ本文と一緒に kt_memos の各メモの hl に保存し、
+   kt_memos が同期対象キーなので同期でもメモと一緒に行き渡る） =================
+   s/e はメモ本文そのものへの文字位置（メモ表示は改行整形をせず white-space:pre-wrap で
+   そのまま表示するので、表示テキストと保存テキストのオフセットは常に一致する）。
+   色は解説マーカーと同じ3色・同じフロートバーを使う。
+   メモ本文を編集したときは、マーカー済みの文字列を新しい本文から探して位置を付け替える
+   （remapMemoHl）。同じ文字列が複数ある場合は元の位置に最も近いものを選び、
+   見つからない（その文字列自体が書き換えられた等）マーカーは外れる。 */
+function remapMemoHl(oldText, hl, newText){
+  if(!hl || !hl.length) return [];
+  if(oldText === newText) return hl.slice();
+  var out = [];
+  hl.forEach(function(h){
+    var sub = oldText.slice(h.s, h.e);
+    if(!sub) return;
+    var first = newText.indexOf(sub);
+    if(first < 0) return;
+    var start = first, best = Math.abs(first - h.s), i = newText.indexOf(sub, first + 1);
+    while(i >= 0){
+      var d = Math.abs(i - h.s);
+      if(d < best){ best = d; start = i; }
+      i = newText.indexOf(sub, i + 1);
+    }
+    out.push({s:start, e:start + sub.length, c:h.c});
+  });
+  out.sort(function(a, b){ return a.s - b.s; });
+  var res = [], pos = 0;
+  out.forEach(function(h){ if(h.s >= pos && h.e > h.s){ res.push(h); pos = h.e; } });
+  return res;
+}
+function memoViewHtml(text, hl){
+  var out = "", pos = 0;
+  hl.forEach(function(h, i){
+    if(h.e <= h.s || h.s < pos || h.e > text.length) return;
+    out += escapeHtml(text.slice(pos, h.s));
+    out += '<mark class="hl ' + h.c + '" data-mhli="' + i + '">' + escapeHtml(text.slice(h.s, h.e)) + '</mark>';
+    pos = h.e;
+  });
+  out += escapeHtml(text.slice(pos));
+  return out;
+}
+function memoHlBarHtml(n){
+  var html = '<span class="hl-label">メモのマーカー</span>';
+  if(n) html += '<button type="button" class="hl-clear memo-hl-clear">全消去（' + n + '）</button>';
+  html += '<span class="hl-hint">下のメモ表示で文字を長押しで選ぶと、上に色が出ます</span>';
+  return html;
+}
+function renderMemoView(box, q){
+  var wrap = box.querySelector(".memo-view-wrap");
+  if(!wrap) return;
+  var memo = getMemo(q.id);
+  if(!memo.text){ wrap.hidden = true; return; }
+  wrap.hidden = false;
+  var span = wrap.querySelector(".memo-text-view");
+  if(span) span.innerHTML = memoViewHtml(memo.text, memo.hl);
+  var bar = wrap.querySelector(".memo-hlbar");
+  if(bar){
+    bar.innerHTML = memoHlBarHtml(memo.hl.length);
+    var clear = bar.querySelector(".memo-hl-clear");
+    if(clear){
+      /* 全消去は解説マーカーと同じ2段階確認 */
+      var armed = false, armTimer = null;
+      clear.addEventListener("click", function(){
+        if(!armed){
+          armed = true;
+          clear.textContent = "もう一度押すとすべて消します";
+          clear.classList.add("armed");
+          armTimer = setTimeout(function(){
+            armed = false;
+            clear.classList.remove("armed");
+            clear.textContent = "全消去（" + getMemo(q.id).hl.length + "）";
+          }, 3000);
+          return;
+        }
+        if(armTimer) clearTimeout(armTimer);
+        var m2 = getMemo(q.id);
+        m2.hl = [];
+        saveMemo(q.id, m2);
+        renderMemoView(box, q);
+        showToast("このメモのマーカーをすべて消しました");
+      });
+    }
+  }
+}
+function bindMemoHighlighting(box, q){
+  var span = box.querySelector(".memo-text-view");
+  if(!span) return;
+  hlBindings.push({span:span, container:box, q:q, kind:"memo", box:box});
+  if(span.getAttribute("data-hlbound")) return;
+  span.setAttribute("data-hlbound", "1");
+  span.addEventListener("mouseup", function(){ setTimeout(updateHlFloatFromSelection, 30); });
+  span.addEventListener("touchend", function(){ setTimeout(updateHlFloatFromSelection, 150); });
+  span.addEventListener("touchstart", function(e){
+    var t = (e.touches && e.touches.length === 1) ? e.touches[0] : null;
+    hlScrollSnap = t ? {y:window.scrollY, x:t.clientX, y0:t.clientY, ok:true, t:Date.now()} : null;
+  }, {passive:true});
+  span.addEventListener("touchmove", function(e){
+    if(!hlScrollSnap || !hlScrollSnap.ok) return;
+    var t = e.touches && e.touches[0];
+    if(t && (Math.abs(t.clientX - hlScrollSnap.x) > 12 || Math.abs(t.clientY - hlScrollSnap.y0) > 12)) hlScrollSnap.ok = false;
+  }, {passive:true});
+  span.addEventListener("click", function(e){
+    var t = e.target;
+    if(t && t.tagName === "MARK" && t.classList.contains("hl")){
+      var sel = window.getSelection();
+      if(sel && !sel.isCollapsed) return;
+      var idx = parseInt(t.getAttribute("data-mhli"), 10);
+      if(isNaN(idx)) return;
+      hlPending = {mode:"del", kind:"memo", container:box, box:box, q:q, idx:idx};
+      showHlFloat("del");
+    }
+  });
+}
+
 /* ================= 問題文・解説の改行整形（表示レイヤーのみ。バンクデータは書き換えない） =================
    改行のうち、直前が文末（。！？。閉じ括弧が続く場合も文末扱い）でも列挙の区切りでもないものは
    改行を取り除いて文をつなげる。空行（段落区切り）と、行頭が ・／数字／a.〜e.／○／× などで
@@ -2621,6 +2766,18 @@ function applyHlColor(colorKey){
   if(Date.now() - hlAppliedAt < 600) return;
   hlAppliedAt = Date.now();
   var p = hlPending;
+  if(p.kind === "memo"){
+    var mm = getMemo(p.q.id);
+    var ml = mm.hl.filter(function(h){ return h.e <= p.start || h.s >= p.end; });
+    ml.push({s:p.start, e:p.end, c:colorKey});
+    ml.sort(function(a, b2){ return a.s - b2.s; });
+    mm.hl = ml;
+    saveMemo(p.q.id, mm);
+    hideHlFloat();
+    var selM = window.getSelection(); if(selM) selM.removeAllRanges();
+    renderMemoView(p.box, p.q);
+    return;
+  }
   var list = getHighlights(p.q.id).filter(function(h){ return h.e <= p.start || h.s >= p.end; });
   list.push({s:p.start, e:p.end, c:colorKey});
   list.sort(function(a, b2){ return a.s - b2.s; });
@@ -2634,6 +2791,14 @@ function applyHlDelete(){
   if(Date.now() - hlAppliedAt < 600) return;
   hlAppliedAt = Date.now();
   var p = hlPending;
+  if(p.kind === "memo"){
+    var mm2 = getMemo(p.q.id);
+    mm2.hl.splice(p.idx, 1);
+    saveMemo(p.q.id, mm2);
+    hideHlFloat();
+    renderMemoView(p.box, p.q);
+    return;
+  }
   var list = getHighlights(p.q.id);
   list.splice(p.idx, 1);
   saveHighlights(p.q.id, list);
@@ -2766,7 +2931,7 @@ function updateHlFloatFromSelection(){
   }
   var node = sel.anchorNode;
   var el = node ? (node.nodeType === 3 ? node.parentElement : node) : null;
-  var span = (el && el.closest) ? el.closest(".exp-text") : null;
+  var span = (el && el.closest) ? el.closest(".exp-text, .memo-text-view") : null;
   if(!span){
     if(hlPending && hlPending.mode === "add") hideHlFloat();
     return;
@@ -2779,6 +2944,14 @@ function updateHlFloatFromSelection(){
   if(!binding) return;
   var offs = hlSelOffsets(span);
   if(!offs) return;
+  if(binding.kind === "memo"){
+    /* メモは表示＝保存テキストそのものなので、オフセットはそのまま使える */
+    if(offs.end <= offs.start) return;
+    hlPending = {mode:"add", kind:"memo", container:binding.container, box:binding.box, q:binding.q, start:offs.start, end:offs.end};
+    showHlFloat("add");
+    hlRestoreScrollSnap();
+    return;
+  }
   var rinfo = reflowInfoFor(binding.q);
   var rawStart = rinfo.rawOfNew[offs.start], rawEnd = rinfo.rawOfNew[offs.end];
   if(rawStart == null || rawEnd == null || rawEnd <= rawStart) return;
