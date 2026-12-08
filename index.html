@@ -201,6 +201,14 @@
   .finish-card .big{font-size:44px;font-weight:800;line-height:1.1}
   .finish-card .big small{font-size:20px;color:var(--ink-2);font-weight:700}
   .finish-card p{color:var(--ink-2);margin:6px 0 0}
+  .review-answer .rchoices{display:grid;gap:8px;margin:10px 0}
+  .review-answer .rchoice{display:flex;gap:9px;align-items:flex-start;background:var(--card);border:1.5px solid var(--line-2);border-radius:10px;padding:9px 11px;font-size:14px;line-height:1.6;color:var(--ink)}
+  .review-answer .rchoice .no{font-weight:800;min-width:18px;text-align:center}
+  .review-answer .rchoice.is-answer{border-color:#A9C496;background:#EFF5E8}
+  .review-answer .rchoice.is-picked{border-color:#DCAFA4;background:#FAEDEA}
+  .review-answer .rchoice .rmark{margin-left:auto;font-size:12px;font-weight:700;white-space:nowrap;padding-left:8px;color:var(--ink-2)}
+  .review-answer .rpick{font-size:13.5px;font-weight:700;margin:0 0 8px}
+
 
   /* Streak（連続正解カウンター＋動物の声） */
   .streak-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 14px}
@@ -549,6 +557,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
 
     <div id="resumeWrap"></div>
+    <div id="lastResultWrap"></div>
 
     <div class="sec">
       <h2 style="margin:0 0 4px;font-size:18px">出題範囲の絞り込み</h2>
@@ -1097,7 +1106,7 @@ function commitPendingEntry(q, entry){
   updateWrong(q.id, correct);
   updateCow(q.id, correct);
   srsOnAnswer(q.id, correct);
-  session.answers.push({ subject:q.subject, correct:correct });
+  session.answers.push({ subject:q.subject, correct:correct, id:q.id, picked:pickedArr.slice() });
   delete entry.pending;
 }
 /* ブロックの連続正解を、ブロック開始時点の値から最終回答で再生する */
@@ -1173,10 +1182,13 @@ function reviseRecordedAnswer(q, oldEntry, pickedArr, correct){
     if(e && e.lv === 0 && e.st === 0 && e.nl === LAUNCH_NO + 1){ delete map[q.id]; saveEval(map); }
   }
   if(oldCorrect !== correct){
+    var hitA = null;
     for(var j = 0; j < session.answers.length; j++){
       var a = session.answers[j];
-      if(a.subject === q.subject && a.correct === oldCorrect){ a.correct = correct; break; }
+      if(a.id === q.id){ hitA = a; break; }
+      if(!hitA && a.subject === q.subject && a.correct === oldCorrect) hitA = a;
     }
+    if(hitA){ hitA.correct = correct; hitA.picked = pickedArr.slice(); }
   }
 }
 
@@ -3711,7 +3723,7 @@ function answer(picked){
   updateWrong(q.id, correct);
   updateCow(q.id, correct);
   var srsInfo = srsOnAnswer(q.id, correct);
-  session.answers.push({ subject:q.subject, correct:correct });
+  session.answers.push({ subject:q.subject, correct:correct, id:q.id, picked:pickedArr.slice() });
   session.lastAnswer = { picked:pickedArr, correct:correct };
   if(correct){
     streak++;
@@ -3766,6 +3778,211 @@ function answer(picked){
   box.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
 
+
+/* ================= セッション結果の見直し（結果画面・前回の結果） =================
+   セッションで解いた全問題を、出題順に正誤つきで並べ、「答え・解説を見る」から
+   問題文・選択肢・正解・解説を読み取り専用で表示する。見直しでは記録（成績送信・
+   SRS・自己評価・ポンマーク等）は一切変更しない。直近の完了セッションは
+   kt_last_result に保存し、ホームの「前回の結果」から再表示できる。 */
+function ktQById(id){
+  for(var i = 0; i < QUESTIONS.length; i++){ if(QUESTIONS[i].id === id) return QUESTIONS[i]; }
+  return null;
+}
+/* session.answers（記録順・問題IDつき）を出題順の結果リストにそろえる。
+   id を持たない旧データ（旧バージョンで保存された続き等）は answerLog から対応づける。 */
+function sessionResultItems(){
+  var answers = session.answers || [];
+  var byId = {};
+  function normPicked(p){
+    if(p == null || p < 0) return null;
+    return Array.isArray(p) ? p.slice() : [p];
+  }
+  var noId = [];
+  answers.forEach(function(a){
+    if(!a) return;
+    if(a.id) byId[a.id] = { correct:!!a.correct, picked:normPicked(a.picked) };
+    else noId.push(a);
+  });
+  if(noId.length){
+    var head = answerLog.slice(0, answers.length).slice().reverse();
+    var used = {};
+    noId.forEach(function(a){
+      for(var i = 0; i < head.length; i++){
+        var h = head[i];
+        if(used[h.qId]) continue;
+        if(h.subject === a.subject && !!h.correct === !!a.correct){
+          byId[h.qId] = { correct:!!h.correct, picked:normPicked(h.picked) };
+          used[h.qId] = 1;
+          break;
+        }
+      }
+    });
+  }
+  if(!answers.length){
+    var head2 = answerLog.slice(0, session.queue.length).slice().reverse();
+    head2.forEach(function(h){
+      if(!byId[h.qId]) byId[h.qId] = { correct:!!h.correct, picked:normPicked(h.picked) };
+    });
+  }
+  return session.queue.map(function(id){
+    var a = byId[id];
+    if(!a) return { id:id, correct:null, picked:null };
+    return { id:id, correct:a.correct, picked:a.picked };
+  });
+}
+/* 見直しパネル（読み取り専用：記録を変える要素は持たない） */
+function sessionReviewPanelHtml(q, item){
+  var nums = ["1","2","3","4","5"];
+  var ansIdx = answerIdxs(q);
+  var picked = item && Array.isArray(item.picked) ? item.picked : null;
+  var html = '<p class="rbody">' + escapeHtml(fmtText(q.q)) + '</p>';
+  if(q.images && q.images.length){
+    html += '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  html += '<div class="rchoices">';
+  (q.choices || []).forEach(function(c, i){
+    var isAns = ansIdx.indexOf(i) >= 0;
+    var isPicked = picked ? picked.indexOf(i) >= 0 : false;
+    var cls = "rchoice" + (isAns ? " is-answer" : "") + (isPicked && !isAns ? " is-picked" : "");
+    var mark = "";
+    if(isAns && isPicked) mark = '<span class="rmark">正解・あなたの回答</span>';
+    else if(isAns) mark = '<span class="rmark">正解</span>';
+    else if(isPicked) mark = '<span class="rmark">あなたの回答</span>';
+    html += '<div class="'+cls+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span>'+mark+'</div>';
+  });
+  html += '</div>';
+  html += '<p class="rans">正解：' + answerLabel(q) + '</p>';
+  if(item){
+    if(item.correct === null) html += '<p class="rpick">この問題は未回答でした。</p>';
+    else if(picked && picked.length) html += '<p class="rpick">あなたの回答：' + picked.map(function(i){ return nums[i]; }).join("、") + '（' + (item.correct ? "○ 正解" : "× 不正解") + '）</p>';
+  }
+  html += '<p class="rbody"><b>解説</b>　' + expBodyHtml(q) + '</p>';
+  if(q.expl_images && q.expl_images.length){
+    html += '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+  }
+  return html;
+}
+function bindSessionReviewToggle(item, q, entry){
+  var panel = item.querySelector(".review-answer");
+  var btn = item.querySelector('[data-act="answer"]');
+  if(!panel || !btn) return;
+  btn.addEventListener("click", function(){
+    if(panel.classList.contains("show")){
+      panel.classList.remove("show"); panel.innerHTML = ""; btn.textContent = "答え・解説を見る";
+      return;
+    }
+    function openPanel(){
+      panel.innerHTML = sessionReviewPanelHtml(q, entry);
+      panel.classList.add("show");
+      btn.textContent = "答え・解説を閉じる";
+    }
+    if(q.__full === false && typeof ktEnsureThen === "function"){
+      panel.innerHTML = '<p class="rbody">読み込み中…</p>';
+      panel.classList.add("show");
+      ktEnsureThen([ktYyOfQ(q)], function(){ if(panel.classList.contains("show")) openPanel(); });
+      return;
+    }
+    openPanel();
+  });
+}
+/* 結果カード（正答率を大きく表示・正解数と不正解数を併記）＋見直しリストの HTML */
+function finishViewHtml(label, correct, total, items, showStreak){
+  var answered = 0, wrong = 0;
+  items.forEach(function(it){
+    if(it.correct === true) answered++;
+    else if(it.correct === false){ answered++; wrong++; }
+  });
+  var unans = total - answered;
+  var rate = total ? Math.round(correct/total*100) : 0;
+  var html = '<div class="finish-card"><div class="big">'+rate+'<small>% 正答率</small></div>'
+    + '<p>'+correct+' / '+total+' 問正解 ・ 正解 '+correct+'問 ・ 不正解 '+wrong+'問'+(unans > 0 ? ' ・ 未回答 '+unans+'問' : '')+'</p>'
+    + '<p>'+escapeHtml(label)+'</p>'
+    + (showStreak ? maxStreakHtml() : '')
+    + '<div class="btn-row" style="justify-content:center">'
+    + '<button type="button" class="btn" id="btnToStats">成績・苦手分野を見る</button>'
+    + '<button type="button" class="btn secondary" id="btnToHome">問題を選び直す</button>'
+    + '</div></div>'
+    + '<h3 style="margin:18px 0 4px;font-size:16px">このセッションの見直し</h3>'
+    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13px">各問題の「答え・解説を見る」から、問題文・選択肢・正解・解説を確認できます（見直し専用で、記録は変わりません）。</p>'
+    + '<ul class="review-list">';
+  items.forEach(function(it){
+    var q = ktQById(it.id);
+    if(!q) return;
+    var stemFull = q.__full === false ? "" : fmtText(q.q || "");
+    var stem = stemFull.length > 90 ? stemFull.slice(0, 90) + "…" : stemFull;
+    var tag = it.correct === true ? '<span class="tag seen">○ 正解</span>' : (it.correct === false ? '<span class="tag f3-ngtag">× 不正解</span>' : '<span class="tag">未回答</span>');
+    html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
+      + '<div class="rmeta">'+tag
+      + '<span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
+      + '</div>'
+      + (stem ? '<p class="rq">'+escapeHtml(stem)+'</p>' : '')
+      + '<div class="review-actions"><button type="button" class="btn secondary" data-act="answer">答え・解説を見る</button></div>'
+      + '<div class="review-answer"></div></li>';
+  });
+  html += '</ul>';
+  return html;
+}
+function bindFinishView(items){
+  var st = document.getElementById("btnToStats");
+  if(st) st.addEventListener("click", function(){ renderStats(); showView("stats"); });
+  var hm = document.getElementById("btnToHome");
+  if(hm) hm.addEventListener("click", function(){ showView("home"); });
+  var byId = {};
+  items.forEach(function(it){ byId[it.id] = it; });
+  document.querySelectorAll("#quizBody .review-item").forEach(function(item){
+    var qid = item.getAttribute("data-qid");
+    var q = ktQById(qid);
+    if(q) bindSessionReviewToggle(item, q, byId[qid]);
+  });
+}
+/* ---- 直近の完了セッション（kt_last_result）：ホームから結果と見直しを再表示する ---- */
+function loadLastResult(){
+  try{
+    var d = JSON.parse(lsGet("kt_last_result") || "null");
+    if(d && Array.isArray(d.items) && d.items.length) return d;
+  }catch(e){}
+  return null;
+}
+function renderLastResultBanner(){
+  var wrap = document.getElementById("lastResultWrap");
+  if(!wrap) return;
+  var d = loadLastResult();
+  if(!d){ wrap.innerHTML = ""; return; }
+  var rate = d.total ? Math.round(d.correct/d.total*100) : 0;
+  var when = "";
+  try{
+    var dt = new Date(d.at);
+    if(!isNaN(dt.getTime())) when = (dt.getMonth()+1) + "/" + dt.getDate() + " " + ("0" + dt.getHours()).slice(-2) + ":" + ("0" + dt.getMinutes()).slice(-2);
+  }catch(e){}
+  wrap.innerHTML = '<div class="sec resume-sec">'
+    + '<h2 style="margin:0 0 4px;font-size:18px">前回の結果</h2>'
+    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(d.label) + '：' + d.correct + ' / ' + d.total + ' 問正解（正答率 ' + rate + '%）' + (when ? ' ・ ' + when : '') + '。解いた問題を見直せます。</p>'
+    + '<div class="btn-row"><button type="button" class="btn secondary" id="btnLastResult">結果と見直しを開く</button></div></div>';
+  document.getElementById("btnLastResult").addEventListener("click", function(){ openLastResult(); });
+}
+function openLastResult(){
+  var d = loadLastResult();
+  if(!d) return;
+  var go = function(){
+    document.getElementById("quizLabel").textContent = d.label + "（結果）";
+    document.getElementById("quizCount").textContent = "完了";
+    document.getElementById("progressBar").style.width = "100%";
+    document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.total, d.items, false);
+    bindFinishView(d.items);
+    var tab = document.getElementById("tab-quiz");
+    if(tab){ tab.disabled = false; tab.style.opacity = "1"; }
+    showView("quiz");
+    window.scrollTo({top:0});
+  };
+  if(typeof ktEnsureThen === "function"){
+    var years = [];
+    d.items.forEach(function(it){ var yy = parseInt(String(it.id).split("-")[0], 10); if(!isNaN(yy)) years.push(yy); });
+    ktEnsureThen(years, go);
+  } else {
+    go();
+  }
+}
+
 function renderFinish(){
   session.finished = true;
   if(!(session.meta && session.meta.kind === "srs")) clearProgress();
@@ -3773,20 +3990,15 @@ function renderFinish(){
   var total = ids.length;
   var correct = 0; session.answers.forEach(function(a){ if(a.correct) correct++; });
   if(!session.answers.length){ answerLog.slice(0, total).forEach(function(h){ if(h.correct) correct++; }); }
-  var rate = Math.round(correct/total*100);
   if(session.meta && session.meta.kind==="year"){ saveOwnYearScore(session.meta.year, correct, total); }
   try{ checkPawAward(total, correct); }catch(e){}
   document.getElementById("quizCount").textContent = "完了";
-  document.getElementById("quizBody").innerHTML =
-    '<div class="finish-card"><div class="big">'+correct+'<small> / '+total+' 問正解</small></div>'
-    + '<p>正答率 '+rate+'% ・ '+escapeHtml(session.label)+'</p>'
-    + maxStreakHtml()
-    + '<div class="btn-row" style="justify-content:center">'
-    + '<button type="button" class="btn" id="btnToStats">成績・苦手分野を見る</button>'
-    + '<button type="button" class="btn secondary" id="btnToHome">問題を選び直す</button>'
-    + '</div></div>';
-  document.getElementById("btnToStats").addEventListener("click", function(){ renderStats(); showView("stats"); });
-  document.getElementById("btnToHome").addEventListener("click", function(){ showView("home"); });
+  var items = sessionResultItems();
+  /* 直近の完了セッションを端末内に保存し、ホームの「前回の結果」から見直しを再表示できるようにする */
+  try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: total, items: items })); }catch(e){}
+  document.getElementById("quizCount").textContent = "完了";
+  document.getElementById("quizBody").innerHTML = finishViewHtml(session.label, correct, total, items, true);
+  bindFinishView(items);
   /* 演習時間を累計へ反映し、10時間の節目に達していれば称賛を表示（レポートには反映後の累計を含める） */
   checkpointSessionTime();
   checkStudyMilestone();
@@ -3840,6 +4052,7 @@ function loadProgress(){
   return null;
 }
 function renderResumeBanner(){
+  renderLastResultBanner();
   var wrap = document.getElementById("resumeWrap");
   if(!wrap) return;
   var live = session && !session.finished && !(session.meta && session.meta.kind === "srs");
@@ -3883,6 +4096,7 @@ function renderResumeBanner(){
     if(tab){ tab.disabled = true; tab.style.opacity = ".45"; }
     renderResumeBanner();
   });
+  renderLastResultBanner();
 }
 function restoreSession(d){
   streak = d.streak || 0;
