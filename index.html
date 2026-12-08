@@ -309,6 +309,10 @@
   .review-answer .memo-text{background:var(--card-2)}
   .memo-text:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
   .memo-view-wrap{margin-top:12px}
+  .memo [hidden]{display:none!important}
+  .memo-head-right{display:flex;align-items:center;gap:8px}
+  .memo-mode-btn{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .review-answer .memo-mode-btn{background:var(--card-2)}
   .memo-hlbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 6px}
   .memo-view{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
   .review-answer .memo-view{background:var(--card-2)}
@@ -2248,7 +2252,7 @@ function memoQuestions(){
 }
 function memoEditorHtml(){
   return '<div class="memo">'
-    + '<div class="memo-head"><span class="memo-title">マイメモ</span><span class="memo-status"></span></div>'
+    + '<div class="memo-head"><span class="memo-title">マイメモ</span><span class="memo-head-right"><span class="memo-status"></span><button type="button" class="memo-mode-btn memo-edit-btn" hidden>編集</button><button type="button" class="memo-mode-btn memo-done-btn" hidden>編集を終わる</button></span></div>'
     + '<textarea class="memo-text" maxlength="'+MEMO_MAX_TEXT+'" rows="4" placeholder="この問題についてのメモを書けます"></textarea>'
     + '<div class="memo-view-wrap" hidden><div class="memo-hlbar"></div><div class="memo-view"><span class="memo-text-view"></span></div></div>'
     + '<div class="memo-imgs"></div>'
@@ -2286,6 +2290,32 @@ function bindMemoEditor(root, q){
   var memo = getMemo(q.id);
   ta.value = memo.text;
   var timer = null;
+  /* メモ表示と編集の切り替え：メモがある場合はマーカー付き表示だけを出し（編集ボタンで編集へ切り替え）、
+     メモが無い場合は入力欄を直接出す。表示と入力欄を同時に出す二重表示にはしない */
+  var mode = (memo.text || memo.images.length) ? "view" : "edit";
+  var editBtn = box.querySelector(".memo-edit-btn");
+  var doneBtn = box.querySelector(".memo-done-btn");
+  var actions = box.querySelector(".memo-actions");
+  var note = box.querySelector(".memo-note");
+  function hasContent(){ return !!(memo.text || memo.images.length); }
+  function applyMode(){
+    box.setAttribute("data-memo-mode", mode);
+    var view = mode === "view";
+    ta.hidden = view;
+    if(actions) actions.hidden = view;
+    if(note) note.hidden = view;
+    if(editBtn) editBtn.hidden = !view;
+    if(doneBtn) doneBtn.hidden = view || !hasContent();
+    renderImgs();
+    if(view){ renderMemoView(box, q); }
+    else { var w = box.querySelector(".memo-view-wrap"); if(w) w.hidden = true; }
+  }
+  if(editBtn) editBtn.addEventListener("click", function(){ mode = "edit"; applyMode(); ta.focus(); });
+  if(doneBtn) doneBtn.addEventListener("click", function(){
+    if(timer){ clearTimeout(timer); timer = null; }
+    persist();
+    if(hasContent()){ mode = "view"; applyMode(); }
+  });
   function persist(){
     /* 表示ビュー側で付けたマーカーは保存データ側が新しい。テキストが同じなら保存済みマーカーを取り込む */
     var stored = getMemo(q.id);
@@ -2296,8 +2326,9 @@ function bindMemoEditor(root, q){
   }
   function renderImgs(){
     grid.innerHTML = memo.images.map(function(src, i){
-      return '<div class="memo-thumb"><img src="'+src+'" alt="メモの画像" /><button type="button" class="memo-del" data-del="'+i+'" aria-label="画像を削除">×</button></div>';
+      return '<div class="memo-thumb"><img src="'+src+'" alt="メモの画像" />' + (mode === "view" ? "" : '<button type="button" class="memo-del" data-del="'+i+'" aria-label="画像を削除">×</button>') + '</div>';
     }).join("");
+    if(doneBtn) doneBtn.hidden = mode === "view" || !hasContent();
     count.textContent = "画像 " + memo.images.length + " / " + MEMO_MAX_IMGS + " 枚";
     grid.querySelectorAll("[data-del]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -2321,6 +2352,7 @@ function bindMemoEditor(root, q){
     var nt = ta.value;
     memo.hl = remapMemoHl(memo.text, memo.hl, nt);
     memo.text = nt;
+    if(doneBtn) doneBtn.hidden = !hasContent();
     if(timer) clearTimeout(timer);
     timer = setTimeout(persist, 400);
   });
@@ -2328,8 +2360,7 @@ function bindMemoEditor(root, q){
     if(e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files);
   });
   fileInput.addEventListener("change", function(){ addFiles(fileInput.files); fileInput.value = ""; });
-  renderImgs();
-  renderMemoView(box, q);
+  applyMode();
   bindMemoHighlighting(box, q);
 }
 /* ================= メモのマーカー（ハイライト。メモ本文と一緒に kt_memos の各メモの hl に保存し、
@@ -2383,7 +2414,7 @@ function renderMemoView(box, q){
   var wrap = box.querySelector(".memo-view-wrap");
   if(!wrap) return;
   var memo = getMemo(q.id);
-  if(!memo.text){ wrap.hidden = true; return; }
+  if(!memo.text || box.getAttribute("data-memo-mode") !== "view"){ wrap.hidden = true; return; }
   wrap.hidden = false;
   var span = wrap.querySelector(".memo-text-view");
   if(span) span.innerHTML = memoViewHtml(memo.text, memo.hl);
