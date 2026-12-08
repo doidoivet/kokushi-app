@@ -3253,6 +3253,7 @@ function showView(name){
     if(tab) tab.setAttribute("aria-selected", v===name ? "true":"false");
   });
   if(name==="home"){ if(typeof renderSrsBanner === "function") renderSrsBanner(); if(typeof buildReview === "function") buildReview(); if(typeof buildWrong === "function") buildWrong(); if(typeof updateStudyDisplay === "function") updateStudyDisplay(); if(typeof renderCow === "function") renderCow(); if(typeof renderResumeBanner === "function") renderResumeBanner(); if(typeof updateFilterNote === "function") updateFilterNote(); }
+  if(name==="quiz"){ try{ repairQuizViewIfResultShown(); }catch(e){} }
   window.scrollTo({top:0});
 }
 document.querySelectorAll(".tab").forEach(function(t){
@@ -3659,6 +3660,7 @@ function renderQuestion(){
   document.getElementById("btnQuit").addEventListener("click", function(){
     var isSrs = !!(session && session.meta && session.meta.kind === "srs");
     flushInterrupted();
+    try{ savePartialResult(); }catch(e){}
     if(isSrs){
       session = null;
       var qtab = document.getElementById("tab-quiz");
@@ -3886,7 +3888,7 @@ function bindSessionReviewToggle(item, q, entry){
   });
 }
 /* 結果カード（正答率を大きく表示・正解数と不正解数を併記）＋見直しリストの HTML */
-function finishViewHtml(label, correct, total, items, showStreak){
+function finishViewHtml(label, correct, total, items, showStreak, partialInfo){
   var answered = 0, wrong = 0;
   items.forEach(function(it){
     if(it.correct === true) answered++;
@@ -3897,6 +3899,7 @@ function finishViewHtml(label, correct, total, items, showStreak){
   var html = '<div class="finish-card"><div class="big">'+rate+'<small>% 正答率</small></div>'
     + '<p>'+correct+' / '+total+' 問正解 ・ 正解 '+correct+'問 ・ 不正解 '+wrong+'問'+(unans > 0 ? ' ・ 未回答 '+unans+'問' : '')+'</p>'
     + '<p>'+escapeHtml(label)+'</p>'
+    + (partialInfo ? '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13px">中断時点までの結果です（全'+partialInfo.totalAll+'問中 '+total+'問に回答）。正答率は回答済み分に対する割合です。</p>' : '')
     + (showStreak ? maxStreakHtml() : '')
     + '<div class="btn-row" style="justify-content:center">'
     + '<button type="button" class="btn" id="btnToStats">成績・苦手分野を見る</button>'
@@ -3935,7 +3938,42 @@ function bindFinishView(items){
     if(q) bindSessionReviewToggle(item, q, byId[qid]);
   });
 }
-/* ---- 直近の完了セッション（kt_last_result）：ホームから結果と見直しを再表示する ---- */
+/* ---- 直近のセッション結果（kt_last_result。完了結果と、中断時の途中結果 partial）：ホームから結果と見直しを再表示する ---- */
+/* ---- 中断したセッションの途中結果を kt_last_result に partial として保存する ----
+   「中断して戻る」を押した時点（flushInterrupted で保留中のブロック回答も記録済み）で、
+   回答済みの問題だけを途中結果として保存し、ホームの「前回の結果」から正答率
+   （回答済み分に対する割合）と見直しを表示できるようにする。保存は端末内のみで、
+   成績送信・reportedCount・途中セーブ（kt_progress）には一切触れない。
+   再開して完了すれば renderFinish が完了結果で上書きする。 */
+function savePartialResult(){
+  if(!session || session.finished) return;
+  var items = sessionResultItems().filter(function(it){ return it.correct !== null; });
+  if(!items.length) return;
+  var correct = 0;
+  items.forEach(function(it){ if(it.correct) correct++; });
+  try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: items.length, items: items, partial: true, totalAll: session.queue.length })); }catch(e){}
+}
+/* 「前回の結果」を開くと quizBody が結果表示（.finish-card）に差し替わる。その後、
+   進行中セッションの演習画面に戻る（続きから解く／演習中タブ）と結果表示が残ったままに
+   なるため、現在の問題を描き直して復旧する。完了済みセッションでは結果表示が正しい
+   ので何もしない。 */
+var ktSuppressQuizRepair = false;
+function repairQuizViewIfResultShown(){
+  if(ktSuppressQuizRepair){ ktSuppressQuizRepair = false; return; }
+  if(!session || session.finished) return;
+  if(!document.querySelector("#quizBody .finish-card")) return;
+  if(session.blockReview && session.blockReview.ids && session.blockReview.ids.length){
+    showBlockReviewItem();
+    return;
+  }
+  var wasLocked = !!session.locked, lastAns = session.lastAnswer;
+  renderQuestion();
+  if(wasLocked && lastAns){
+    session.locked = true;
+    session.lastAnswer = lastAns;
+    restoreAnsweredUI(currentQ());
+  }
+}
 function loadLastResult(){
   try{
     var d = JSON.parse(lsGet("kt_last_result") || "null");
@@ -3955,8 +3993,8 @@ function renderLastResultBanner(){
     if(!isNaN(dt.getTime())) when = (dt.getMonth()+1) + "/" + dt.getDate() + " " + ("0" + dt.getHours()).slice(-2) + ":" + ("0" + dt.getMinutes()).slice(-2);
   }catch(e){}
   wrap.innerHTML = '<div class="sec resume-sec">'
-    + '<h2 style="margin:0 0 4px;font-size:18px">前回の結果</h2>'
-    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(d.label) + '：' + d.correct + ' / ' + d.total + ' 問正解（正答率 ' + rate + '%）' + (when ? ' ・ ' + when : '') + '。解いた問題を見直せます。</p>'
+    + '<h2 style="margin:0 0 4px;font-size:18px">前回の結果' + (d.partial ? '（中断したセッション）' : '') + '</h2>'
+    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(d.label) + '：' + d.correct + ' / ' + d.total + ' 問正解（正答率 ' + rate + '%）' + (when ? ' ・ ' + when : '') + (d.partial ? '。中断時点までの結果で、正答率は回答済み分に対する割合です。解いた問題を見直せます。' : '。解いた問題を見直せます。') + '</p>'
     + '<div class="btn-row"><button type="button" class="btn secondary" id="btnLastResult">結果と見直しを開く</button></div></div>';
   document.getElementById("btnLastResult").addEventListener("click", function(){ openLastResult(); });
 }
@@ -3964,13 +4002,14 @@ function openLastResult(){
   var d = loadLastResult();
   if(!d) return;
   var go = function(){
-    document.getElementById("quizLabel").textContent = d.label + "（結果）";
-    document.getElementById("quizCount").textContent = "完了";
-    document.getElementById("progressBar").style.width = "100%";
-    document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.total, d.items, false);
+    document.getElementById("quizLabel").textContent = d.label + (d.partial ? "（中断時の結果）" : "（結果）");
+    document.getElementById("quizCount").textContent = d.partial ? "中断" : "完了";
+    document.getElementById("progressBar").style.width = (d.partial && d.totalAll) ? Math.round(d.total/d.totalAll*100) + "%" : "100%";
+    document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.total, d.items, false, d.partial ? { totalAll: (d.totalAll || d.total) } : null);
     bindFinishView(d.items);
     var tab = document.getElementById("tab-quiz");
     if(tab){ tab.disabled = false; tab.style.opacity = "1"; }
+    ktSuppressQuizRepair = true;
     showView("quiz");
     window.scrollTo({top:0});
   };
