@@ -702,6 +702,13 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
         <button class="btn ghost" id="btnReset" type="button">成績をリセット</button>
       </div>
     </div>
+    <div class="sec" id="cumResetSec">
+      <h2 style="margin:0 0 6px;font-size:18px">累計表示のリセット</h2>
+      <p class="desc" style="color:var(--ink-2);font-size:13.5px;margin:0 0 10px">この画面の累計（問題数・正解数・正答率、科目別・年度別・レーダー・苦手分野）の表示だけをゼロに戻します。動物の育成ポイント、出題した記録、自己評価・復習の状態、回答履歴は消えません。</p>
+      <div class="btn-row">
+        <button class="btn ghost" id="btnCumReset" type="button">累計表示をリセット</button>
+      </div>
+    </div>
   </section>
 
   <footer>
@@ -4355,6 +4362,8 @@ function sessionSubjectMap(){
 }
 function renderSessionStats(){
   var sc = statsScope;
+  var crsS = document.getElementById("cumResetSec");
+  if(crsS) crsS.style.display = "none";
   var data = sessionStatsData(sc.items);
   var rate = data.total ? Math.round(data.correct/data.total*100) : 0;
   var sw = document.getElementById("statsScopeWrap");
@@ -4413,7 +4422,11 @@ function renderStats(){
   var yd0 = document.querySelector("#yearRateSec .desc");
   if(yd0) yd0.textContent = "この端末でこれまでに解いた問題の累計です。どのモードで解いても、その問題の年度に加算されます。";
   updateSummary();
-  var map = statsBySubject();
+  /* 科目別バーも累計カウンタ（kt_stats）から算出する。累計表示のリセットで
+     全部の表示がそろってゼロになるようにするため（算出範囲は answerLog と同一）。 */
+  var map = f3SubjectCum();
+  var crs0 = document.getElementById("cumResetSec");
+  if(crs0) crs0.style.display = "";
   var weakList = weakestUnits(5);
   var wc = document.getElementById("weakCallout");
   if(weakList.length){
@@ -4483,6 +4496,16 @@ document.getElementById("btnReset").addEventListener("click", function(){
   if(typeof buildWrong === "function") buildWrong();
   if(typeof renderResumeBanner === "function") renderResumeBanner();
   if(typeof updateFilterNote === "function") updateFilterNote();
+});
+/* 累計表示だけのリセット：kt_stats の累計カウンタのみをゼロに戻す。
+   育成ポイント（kt_cow）・出題記録（kt_seen）・自己評価/SRS（kt_eval）・
+   間違い記録（kt_wrong）・回答履歴（answerLog）・年度別スコア（kt_year_scores）には触れない。 */
+document.getElementById("btnCumReset").addEventListener("click", function(){
+  if(!window.confirm("累計の表示（問題数・正解数・正答率、科目別・年度別・レーダー・苦手分野）をゼロに戻します。\n動物の育成ポイント、出題した記録、自己評価・復習の状態、回答履歴は消えません。\nよろしいですか？")) return;
+  cumStats = { total:0, correct:0, units:{}, years:{} };
+  saveStats(cumStats);
+  statsScope = null;
+  updateSummary(); renderStats();
 });
 function escapeHtml(s){
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
