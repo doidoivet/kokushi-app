@@ -4831,7 +4831,7 @@ function f3RenderRadar(mapOverride){
 var __f3OrigRenderStats = renderStats;
 renderStats = function(){ __f3OrigRenderStats(); f3RenderRadar(statsScope ? sessionSubjectMap() : null); };
 
-/* ---------- 機能2：キーワード検索（問題文・解説・選択肢・科目・小テーマ） ---------- */
+/* ---------- 機能2：キーワード検索（問題文・解説・選択肢・科目・小テーマ・自分のメモ） ---------- */
 function f3Norm(s){ return String(s == null ? "" : s).toLowerCase().replace(/[\s　]+/g, ""); }
 function f3DoSearch(){
   /* 遅延ロード：検索は全年度の本文が対象なので、未取得の年度があれば先に読み込む */
@@ -4850,11 +4850,18 @@ function f3DoSearchNow(){
   if(!raw){ box.innerHTML = ""; return; }
   var terms = raw.split(/[\s　]+/).map(f3Norm).filter(function(t){ return t.length > 0; });
   if(!terms.length){ box.innerHTML = ""; return; }
+  var memos = loadMemos();
   var hits = [];
   QUESTIONS.forEach(function(q){
-    var hay = f3Norm(q.q) + "\n" + f3Norm(q.exp || "") + "\n" + f3Norm((q.choices || []).join(" ")) + "\n" + f3Norm(q.subject) + "\n" + f3Norm(q.theme || "");
+    var hayBase = f3Norm(q.q) + "\n" + f3Norm(q.exp || "") + "\n" + f3Norm((q.choices || []).join(" ")) + "\n" + f3Norm(q.subject) + "\n" + f3Norm(q.theme || "");
+    var mm = memos[q.id];
+    var memoText = mm ? (typeof mm === "string" ? mm : (mm.text || "")) : "";
+    var hay = hayBase + "\n" + f3Norm(memoText);
     var ok = terms.every(function(t){ return hay.indexOf(t) >= 0; });
-    if(ok) hits.push(q);
+    if(ok){
+      var baseOk = terms.every(function(t){ return hayBase.indexOf(t) >= 0; });
+      hits.push({ q: q, memoOnly: !baseOk });
+    }
   });
   if(!hits.length){
     box.innerHTML = '<div class="empty" style="margin-top:12px">見つかりませんでした。</div>';
@@ -4862,13 +4869,14 @@ function f3DoSearchNow(){
   }
   var shown = hits.slice(0, 100);
   var html = '<p class="f3-count">'+hits.length+'件'+(hits.length > shown.length ? "（100件まで表示）" : "")+'</p><ul class="review-list">';
-  shown.forEach(function(q){
+  shown.forEach(function(h){
+    var q = h.q;
     var stemFull = fmtText(q.q);
     var stem = stemFull.length > 90 ? stemFull.slice(0, 90) + "…" : stemFull;
     var inQ = terms.every(function(t){ return f3Norm(q.q).indexOf(t) >= 0; });
     html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
       + '<div class="rmeta"><span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
-      + (inQ ? "" : '<span class="tag">解説・選択肢にヒット</span>')
+      + (inQ ? "" : (h.memoOnly ? '<span class="tag">メモにヒット</span>' : '<span class="tag">解説・選択肢にヒット</span>'))
       + seenTagHtml(q) + '</div>'
       + '<p class="rq">'+escapeHtml(stem)+'</p>'
       + '<div class="review-actions">'
