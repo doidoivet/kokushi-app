@@ -677,6 +677,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
 
   <!-- ============ STATS ============ -->
   <section class="view" id="view-stats">
+    <div id="statsScopeWrap"></div>
     <div id="weakCallout"></div>
     <!-- F3（2026-11-28 追加）：弱点レーダーチャート -->
     <div class="sec" id="radarSec">
@@ -3262,7 +3263,7 @@ document.querySelectorAll(".tab").forEach(function(t){
     var target = t.getAttribute("data-view");
     if(target !== "quiz" && typeof flushInterrupted === "function"){ flushInterrupted(); if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} } if(typeof saveProgress === "function") saveProgress(); }
     showView(target);
-    if(target==="stats") renderStats();
+    if(target==="stats"){ statsScope = null; renderStats(); }
   });
 });
 
@@ -3930,9 +3931,14 @@ function finishViewHtml(label, correct, total, items, showStreak, partialInfo){
   html += '</ul>';
   return html;
 }
-function bindFinishView(items){
+function bindFinishView(items, scopeInfo){
   var st = document.getElementById("btnToStats");
-  if(st) st.addEventListener("click", function(){ renderStats(); showView("stats"); });
+  if(st) st.addEventListener("click", function(){
+    /* 結果画面から開く成績は、そのセッションだけの集計にする（累計は成績タブから） */
+    statsScope = { label: (scopeInfo && scopeInfo.label) || "", partial: !!(scopeInfo && scopeInfo.partial), items: items };
+    renderStats();
+    showView("stats");
+  });
   var hm = document.getElementById("btnToHome");
   if(hm) hm.addEventListener("click", function(){ showView("home"); });
   var byId = {};
@@ -3981,7 +3987,7 @@ function showPartialResultView(d){
   }
   html += finishViewHtml(d.label, d.correct, d.total, d.items, false, { totalAll: (d.totalAll || d.total) });
   document.getElementById("quizBody").innerHTML = html;
-  bindFinishView(d.items);
+  bindFinishView(d.items, { label: d.label, partial: true });
   if(resumable){
     var rb = document.getElementById("btnResumeFromPartial");
     if(rb) rb.addEventListener("click", function(){
@@ -4050,7 +4056,7 @@ function openLastResult(){
     document.getElementById("quizCount").textContent = d.partial ? "中断" : "完了";
     document.getElementById("progressBar").style.width = (d.partial && d.totalAll) ? Math.round(d.total/d.totalAll*100) + "%" : "100%";
     document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.total, d.items, false, d.partial ? { totalAll: (d.totalAll || d.total) } : null);
-    bindFinishView(d.items);
+    bindFinishView(d.items, { label: d.label, partial: !!d.partial });
     var tab = document.getElementById("tab-quiz");
     if(tab){ tab.disabled = false; tab.style.opacity = "1"; }
     ktSuppressQuizRepair = true;
@@ -4081,7 +4087,7 @@ function renderFinish(){
   try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: total, items: items })); }catch(e){}
   document.getElementById("quizCount").textContent = "完了";
   document.getElementById("quizBody").innerHTML = finishViewHtml(session.label, correct, total, items, true);
-  bindFinishView(items);
+  bindFinishView(items, { label: session.label, partial: false });
   /* 演習時間を累計へ反映し、10時間の節目に達していれば称賛を表示（レポートには反映後の累計を含める） */
   checkpointSessionTime();
   checkStudyMilestone();
@@ -4323,7 +4329,89 @@ function updateSummary(){
   var w = weakestUnits(1)[0];
   document.getElementById("sumWeak").textContent = w ? (w.subject+"・"+w.theme) : "—";
 }
+/* ================= 成績の表示範囲（累計／セッション別） =================
+   通常の成績画面は累計。結果画面（完了・中断）の「成績・苦手分野を見る」から
+   開いた場合だけ、そのセッションで解いた問題だけを集計する（statsScope）。
+   成績タブを直接押したときとリセット時は累計に戻る。 */
+var statsScope = null;
+function sessionStatsData(items){
+  var bySubject = {}, byYear = {}, total = 0, correct = 0, unans = 0;
+  SUBJECTS.forEach(function(s){ bySubject[s] = { total:0, correct:0 }; });
+  (items || []).forEach(function(it){
+    if(!it || it.correct === null || typeof it.correct === "undefined"){ unans++; return; }
+    var q = ktQById(it.id);
+    total++;
+    if(it.correct) correct++;
+    var subj = q ? q.subject : null;
+    if(subj){ if(!bySubject[subj]) bySubject[subj] = { total:0, correct:0 }; bySubject[subj].total++; if(it.correct) bySubject[subj].correct++; }
+    var yr = q ? q.year : null;
+    if(yr){ if(!byYear[yr]) byYear[yr] = { total:0, correct:0 }; byYear[yr].total++; if(it.correct) byYear[yr].correct++; }
+  });
+  return { total: total, correct: correct, unans: unans, bySubject: bySubject, byYear: byYear };
+}
+function sessionSubjectMap(){
+  if(!statsScope) return null;
+  return sessionStatsData(statsScope.items).bySubject;
+}
+function renderSessionStats(){
+  var sc = statsScope;
+  var data = sessionStatsData(sc.items);
+  var rate = data.total ? Math.round(data.correct/data.total*100) : 0;
+  var sw = document.getElementById("statsScopeWrap");
+  if(sw){
+    sw.innerHTML = '<div class="sec" style="border:2px solid #1F7A6B">'
+      + '<h2 style="margin:0 0 4px;font-size:18px">このセッションの成績' + (sc.partial ? '（中断時点）' : '') + '</h2>'
+      + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(sc.label || '') + '：' + data.correct + ' / ' + data.total + ' 問正解（正答率 ' + rate + '%）' + (data.unans ? ' ・ 未回答 ' + data.unans + '問' : '') + (sc.partial ? '。中断時点までの、回答済み分だけの集計です。' : '。このセッションで解いた問題だけの集計です。') + '累計の成績は、上の「成績・苦手分野」タブから見られます。</p></div>';
+  }
+  var wc = document.getElementById("weakCallout");
+  var rows = SUBJECTS.filter(function(s){ return data.bySubject[s] && data.bySubject[s].total > 0; }).map(function(s){
+    var d = data.bySubject[s]; return { subject: s, total: d.total, correct: d.correct, rate: d.correct/d.total };
+  }).sort(function(a, b){ return a.rate !== b.rate ? a.rate - b.rate : b.total - a.total; }).slice(0, 5);
+  if(rows.length){
+    var wrows = rows.map(function(w, i){
+      return '<div class="weak-row"><span class="weak-rank">'+(i+1)+'</span><span class="weak-name">'+escapeHtml(w.subject)+'</span><span class="weak-val">正答率 '+Math.round(w.rate*100)+'%（'+w.total+'問中'+w.correct+'問正解）</span></div>';
+    }).join("");
+    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手な科目（このセッション・正答率が低い順）</div><div class="weak-list">'+wrows+'</div><p>このセッションで解いた科目の中から判定しています。累計の苦手分野は「成績・苦手分野」タブ（累計表示）で確認できます。</p></div>';
+  } else {
+    wc.innerHTML = '<div class="weak-callout"><div class="k">苦手分野</div><div class="v">まだ判定できません</div><p>このセッションでは、まだ回答した問題がありません。</p></div>';
+  }
+  var html = "";
+  SUBJECTS.forEach(function(s){
+    var d = data.bySubject[s] || { total:0, correct:0 };
+    var r = d.total ? Math.round(d.correct/d.total*100) : null;
+    var cls = r===null ? "none" : (r<60 ? "low" : "");
+    html += '<div class="bar-row"><span class="name">'+escapeHtml(s)+'</span>'
+      + '<span class="bar-track"><span class="bar-fill '+cls+'" style="display:block;width:'+(r===null?0:r)+'%"></span></span>'
+      + '<span class="val">'+(r===null ? "未挑戦" : r+"%（"+d.correct+"/"+d.total+"）")+'</span></div>';
+  });
+  document.getElementById("subjectBars").innerHTML = html;
+  var yhtml = "";
+  YEARS.forEach(function(y){
+    var yd = data.byYear[y] || { total:0, correct:0 };
+    var yrate = yd.total ? Math.round(yd.correct/yd.total*100) : null;
+    var ycls = yrate===null ? "none" : (yrate<60 ? "low" : "");
+    yhtml += '<div class="bar-row" style="grid-template-columns:82px 1fr auto"><span class="name">'+escapeHtml(y)+'</span>'
+      + '<span class="bar-track"><span class="bar-fill '+ycls+'" style="display:block;width:'+(yrate===null?0:yrate)+'%"></span></span>'
+      + '<span class="val">'+(yrate===null ? "まだ解いていません" : yrate+"%（"+yd.correct+"/"+yd.total+"）")+'</span></div>';
+  });
+  var yb = document.getElementById("yearBars");
+  if(yb) yb.innerHTML = yhtml;
+  var yd2 = document.querySelector("#yearRateSec .desc");
+  if(yd2) yd2.textContent = "このセッションで解いた問題の、年度別の内訳です。";
+  var hw = document.getElementById("historyWrap");
+  var list = (sc.items || []).slice(0, 50).map(function(it){
+    var q = ktQById(it.id);
+    var mark = (it.correct === null || typeof it.correct === "undefined") ? '<span class="mark">－</span>' : '<span class="mark '+(it.correct?"ok":"ng")+'">'+(it.correct?"○":"×")+'</span>';
+    return '<li>' + mark + '<span><span class="hq">'+escapeHtml(q?fmtText(q.q):"")+'</span><br /><span class="hm">'+(q?q.year:'')+' ・ '+escapeHtml(q?q.subject:'')+' ・ '+(q?(q.section+' 問'+q.qnum):'')+'</span></span></li>';
+  }).join("");
+  hw.innerHTML = '<ul class="history">'+list+'</ul>' + ((sc.items || []).length > 50 ? '<p class="desc" style="color:var(--ink-2);font-size:13px">先頭の50問を表示しています（全'+sc.items.length+'問）。全問の見直しは結果画面からできます。</p>' : '');
+}
 function renderStats(){
+  if(statsScope){ renderSessionStats(); return; }
+  var sw0 = document.getElementById("statsScopeWrap");
+  if(sw0) sw0.innerHTML = "";
+  var yd0 = document.querySelector("#yearRateSec .desc");
+  if(yd0) yd0.textContent = "この端末でこれまでに解いた問題の累計です。どのモードで解いても、その問題の年度に加算されます。";
   updateSummary();
   var map = statsBySubject();
   var weakList = weakestUnits(5);
@@ -4391,7 +4479,7 @@ document.getElementById("btnReset").addEventListener("click", function(){
   cumStats = { total:0, correct:0, units:{}, years:{} };
   try{ localStorage.removeItem("kt_year_scores"); localStorage.removeItem("kt_wrong"); localStorage.removeItem("kt_stats"); localStorage.removeItem("kt_seen"); }catch(e){}
   clearProgress();
-  updateSummary(); renderStats();
+  statsScope = null; updateSummary(); renderStats();
   if(typeof buildWrong === "function") buildWrong();
   if(typeof renderResumeBanner === "function") renderResumeBanner();
   if(typeof updateFilterNote === "function") updateFilterNote();
@@ -4673,10 +4761,10 @@ function f3SubjectCum(){
   });
   return map;
 }
-function f3RenderRadar(){
+function f3RenderRadar(mapOverride){
   var wrap = document.getElementById("radarWrap");
   if(!wrap) return;
-  var map = f3SubjectCum();
+  var map = mapOverride || f3SubjectCum();
   var subs = SUBJECTS.slice();
   var any = subs.some(function(s){ return map[s] && map[s].total > 0; });
   if(!any){
@@ -4718,7 +4806,7 @@ function f3RenderRadar(){
     + (few.length ? '<p class="f3-note">○は5問未満の参考値：'+escapeHtml(few.join("、"))+'</p>' : '');
 }
 var __f3OrigRenderStats = renderStats;
-renderStats = function(){ __f3OrigRenderStats(); f3RenderRadar(); };
+renderStats = function(){ __f3OrigRenderStats(); f3RenderRadar(statsScope ? sessionSubjectMap() : null); };
 
 /* ---------- 機能2：キーワード検索（問題文・解説・選択肢・科目・小テーマ） ---------- */
 function f3Norm(s){ return String(s == null ? "" : s).toLowerCase().replace(/[\s　]+/g, ""); }
