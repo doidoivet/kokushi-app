@@ -3661,7 +3661,8 @@ function renderQuestion(){
   document.getElementById("btnQuit").addEventListener("click", function(){
     var isSrs = !!(session && session.meta && session.meta.kind === "srs");
     flushInterrupted();
-    try{ savePartialResult(); }catch(e){}
+    var savedPartial = null;
+    try{ savedPartial = savePartialResult(); }catch(e){}
     if(isSrs){
       session = null;
       var qtab = document.getElementById("tab-quiz");
@@ -3669,6 +3670,9 @@ function renderQuestion(){
     } else {
       saveProgress();
     }
+    /* 中断したら、その場で途中結果の画面を直接表示する（回答が1問も無い場合は
+       途中結果が保存されていないので、従来どおりホームへ戻る） */
+    if(savedPartial && showPartialResultView(savedPartial)){ window.scrollTo({top:0}); return; }
     showView("home");
   });
   saveProgress();
@@ -3949,20 +3953,54 @@ function bindFinishView(items){
    呼び出し経路は「中断して戻る」ボタンに加え、タブバーでの画面移動・新しい
    セッションの開始・pagehide/visibilitychange（アプリを閉じる/切り替える）でも
    flushInterrupted の直後に呼ぶ（SRS復習は途中セーブ対象外のため、ボタン以外の
-   経路ではここが唯一の保存機会になる）。 */
+   経路ではここが唯一の保存機会になる）。
+   「中断して戻る」では保存した途中結果をその場で直接表示する
+   （showPartialResultView）。戻り値は保存したデータ（保存しなかった場合は null）。 */
 function savePartialResult(){
-  if(!session || session.finished) return;
+  if(!session || session.finished) return null;
   var items = sessionResultItems().filter(function(it){ return it.correct !== null; });
-  if(!items.length) return;
+  if(!items.length) return null;
   var correct = 0;
   items.forEach(function(it){ if(it.correct) correct++; });
-  try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: items.length, items: items, partial: true, totalAll: session.queue.length })); }catch(e){}
+  var data = { label: session.label, at: new Date().toISOString(), correct: correct, total: items.length, items: items, partial: true, totalAll: session.queue.length };
+  try{ lsSet("kt_last_result", JSON.stringify(data)); }catch(e){}
+  return data;
+}
+/* 中断直後に、その場で途中結果の画面（正答率＋見直しリスト）を表示する。
+   セッションが継続可能（SRS以外で未完了）な場合は「続きから解く」ボタンも付け、
+   押すと復旧処理（repairQuizViewIfResultShown）で問題画面に戻る。 */
+function showPartialResultView(d){
+  if(!d || !d.partial || !Array.isArray(d.items) || !d.items.length) return false;
+  document.getElementById("quizLabel").textContent = d.label + "（中断時の結果）";
+  document.getElementById("quizCount").textContent = "中断";
+  document.getElementById("progressBar").style.width = d.totalAll ? Math.round(d.total/d.totalAll*100) + "%" : "100%";
+  var resumable = !!(session && !session.finished && !(session.meta && session.meta.kind === "srs"));
+  var html = "";
+  if(resumable){
+    html += '<div class="btn-row" style="margin:0 0 12px"><button type="button" class="btn" id="btnResumeFromPartial">続きから解く</button></div>';
+  }
+  html += finishViewHtml(d.label, d.correct, d.total, d.items, false, { totalAll: (d.totalAll || d.total) });
+  document.getElementById("quizBody").innerHTML = html;
+  bindFinishView(d.items);
+  if(resumable){
+    var rb = document.getElementById("btnResumeFromPartial");
+    if(rb) rb.addEventListener("click", function(){
+      ktSuppressQuizRepair = false;
+      repairQuizViewIfResultShown();
+      window.scrollTo({top:0});
+    });
+  }
+  return true;
 }
 /* 「前回の結果」を開くと quizBody が結果表示（.finish-card）に差し替わる。その後、
    進行中セッションの演習画面に戻る（続きから解く／演習中タブ）と結果表示が残ったままに
    なるため、現在の問題を描き直して復旧する。完了済みセッションでは結果表示が正しい
    ので何もしない。 */
 var ktSuppressQuizRepair = false;
+/* 中断したセッションの「続き」カードと「途中結果」バナーが同じセッションを指す
+   間は、ホームでは resumeWrap の1枚の統合カードだけを出す（renderResumeBanner が
+   判定し、renderLastResultBanner はその間バナーを出さない） */
+var ktPartialMerged = false;
 function repairQuizViewIfResultShown(){
   if(ktSuppressQuizRepair){ ktSuppressQuizRepair = false; return; }
   if(!session || session.finished) return;
@@ -3989,6 +4027,7 @@ function loadLastResult(){
 function renderLastResultBanner(){
   var wrap = document.getElementById("lastResultWrap");
   if(!wrap) return;
+  if(ktPartialMerged){ wrap.innerHTML = ""; return; }
   var d = loadLastResult();
   if(!d){ wrap.innerHTML = ""; return; }
   var rate = d.total ? Math.round(d.correct/d.total*100) : 0;
@@ -4096,22 +4135,37 @@ function loadProgress(){
   return null;
 }
 function renderResumeBanner(){
-  renderLastResultBanner();
   var wrap = document.getElementById("resumeWrap");
-  if(!wrap) return;
   var live = session && !session.finished && !(session.meta && session.meta.kind === "srs");
   var d = live ? null : loadProgress();
+  var lr = loadLastResult();
+  /* 中断したセッションの途中結果（partial）と再開可能な続きが両方ある間は、
+     同じセッションのカードが2枚並ばないよう1枚に統合する */
+  ktPartialMerged = !!(lr && lr.partial && (live || d));
+  renderLastResultBanner();
+  if(!wrap) return;
   if(!live && !d){ wrap.innerHTML = ""; return; }
   var label = live ? session.label : d.label;
   var total = live ? session.queue.length : d.queue.length;
   var idx = live ? session.idx : d.idx;
   var ans = live ? session.answers.length : (d.answers || []).length;
   var lockedNow = live ? !!session.locked : !!d.locked;
-  wrap.innerHTML = '<div class="sec resume-sec">'
-    + '<h2 style="margin:0 0 4px;font-size:18px">前回の続きがあります</h2>'
-    + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(label) + '：全' + total + '問中 ' + (idx + 1) + '問目' + (lockedNow ? '（回答済み）' : '') + '・ここまで ' + ans + '問に回答しました。閉じる前の状態のまま再開できます。</p>'
-    + '<div class="btn-row"><button type="button" class="btn" id="btnResume">続きから解く</button>'
-    + '<button type="button" class="btn secondary" id="btnDiscardProgress">破棄して最初からにする</button></div></div>';
+  if(ktPartialMerged){
+    var rate = lr.total ? Math.round(lr.correct/lr.total*100) : 0;
+    wrap.innerHTML = '<div class="sec resume-sec">'
+      + '<h2 style="margin:0 0 4px;font-size:18px">前回の続きがあります</h2>'
+      + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(label) + '：全' + total + '問中 ' + (idx + 1) + '問目' + (lockedNow ? '（回答済み）' : '') + '・ここまで ' + ans + '問に回答しました。閉じる前の状態のまま再開できます。中断時点までの正答率は ' + rate + '%（' + lr.correct + ' / ' + lr.total + ' 問正解）です。</p>'
+      + '<div class="btn-row"><button type="button" class="btn" id="btnResume">続きから解く</button>'
+      + '<button type="button" class="btn secondary" id="btnLastResultMerged">結果と見直しを開く</button>'
+      + '<button type="button" class="btn secondary" id="btnDiscardProgress">破棄して最初からにする</button></div></div>';
+    document.getElementById("btnLastResultMerged").addEventListener("click", function(){ openLastResult(); });
+  } else {
+    wrap.innerHTML = '<div class="sec resume-sec">'
+      + '<h2 style="margin:0 0 4px;font-size:18px">前回の続きがあります</h2>'
+      + '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">' + escapeHtml(label) + '：全' + total + '問中 ' + (idx + 1) + '問目' + (lockedNow ? '（回答済み）' : '') + '・ここまで ' + ans + '問に回答しました。閉じる前の状態のまま再開できます。</p>'
+      + '<div class="btn-row"><button type="button" class="btn" id="btnResume">続きから解く</button>'
+      + '<button type="button" class="btn secondary" id="btnDiscardProgress">破棄して最初からにする</button></div></div>';
+  }
   document.getElementById("btnResume").addEventListener("click", function(){
     if(session && !session.finished && !(session.meta && session.meta.kind === "srs")){ showView("quiz"); return; }
     if(session && session.meta && session.meta.kind === "srs"){ session = null; }
