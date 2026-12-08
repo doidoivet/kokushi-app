@@ -3260,7 +3260,7 @@ document.querySelectorAll(".tab").forEach(function(t){
   t.addEventListener("click", function(){
     if(t.disabled) return;
     var target = t.getAttribute("data-view");
-    if(target !== "quiz" && typeof flushInterrupted === "function"){ flushInterrupted(); if(typeof saveProgress === "function") saveProgress(); }
+    if(target !== "quiz" && typeof flushInterrupted === "function"){ flushInterrupted(); if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} } if(typeof saveProgress === "function") saveProgress(); }
     showView(target);
     if(target==="stats") renderStats();
   });
@@ -3464,6 +3464,7 @@ function startQuiz(list, label, meta){
 function startQuizNow(list, label, meta){
   if(!list.length) return;
   if(typeof flushInterrupted === "function") flushInterrupted();
+  if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} }
   var f = currentFilter();
   var pool = list.slice();
   var suffix = "";
@@ -3944,7 +3945,11 @@ function bindFinishView(items){
    回答済みの問題だけを途中結果として保存し、ホームの「前回の結果」から正答率
    （回答済み分に対する割合）と見直しを表示できるようにする。保存は端末内のみで、
    成績送信・reportedCount・途中セーブ（kt_progress）には一切触れない。
-   再開して完了すれば renderFinish が完了結果で上書きする。 */
+   再開して完了すれば renderFinish が完了結果で上書きする。
+   呼び出し経路は「中断して戻る」ボタンに加え、タブバーでの画面移動・新しい
+   セッションの開始・pagehide/visibilitychange（アプリを閉じる/切り替える）でも
+   flushInterrupted の直後に呼ぶ（SRS復習は途中セーブ対象外のため、ボタン以外の
+   経路ではここが唯一の保存機会になる）。 */
 function savePartialResult(){
   if(!session || session.finished) return;
   var items = sessionResultItems().filter(function(it){ return it.correct !== null; });
@@ -4235,10 +4240,10 @@ function restoreAnsweredUI(q){
   saveProgress();
 }
 window.addEventListener("pagehide", function(){
-  if(session && !session.finished){ checkpointSessionTime(); saveProgress(); }
+  if(session && !session.finished){ checkpointSessionTime(); if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} } saveProgress(); }
 });
 document.addEventListener("visibilitychange", function(){
-  if(document.visibilityState === "hidden" && session && !session.finished){ checkpointSessionTime(); saveProgress(); }
+  if(document.visibilityState === "hidden" && session && !session.finished){ checkpointSessionTime(); if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} } saveProgress(); }
 });
 
 /* ================= 成績 ================= */
@@ -4768,6 +4773,7 @@ function f3StartExamNow(year){
   });
   if(!list.length) return;
   if(typeof flushInterrupted === "function") flushInterrupted();
+  if(typeof savePartialResult === "function"){ try{ savePartialResult(); }catch(e){} }
   f3Exam = {
     year: year, list: list, idx: 0,
     picks: list.map(function(){ return []; }),
