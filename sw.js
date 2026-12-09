@@ -33,7 +33,7 @@ var CORE_CACHE = "kt-core-v63";
 var DATA_CACHE = "kt-data-y1";
 var MATERIALS_CACHE = "kt-materials-v1";
 var PREV_DATA_CACHE = "kt-data-v24";
-var DATA_VERSIONS = {"64":25,"65":24,"66":26,"67":25,"68":28,"69":27,"70":28,"71":30,"72":30,"73":31,"74":31,"75":32,"76":29,"77":33};
+var DATA_VERSIONS = {"64":25,"65":24,"66":27,"67":26,"68":29,"69":27,"70":28,"71":30,"72":30,"73":31,"74":31,"75":32,"76":30,"77":34};
 var INDEX_VER = 3;
 var CORE_FILES = [
 "./",
