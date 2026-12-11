@@ -606,15 +606,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <div class="sec mode-sec">
       <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">4</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody3" hidden>
-        <p class="desc mode-desc">科目を選ぶと、年度も選べます。全年度を通して解くことも、年度を絞って解くこともできます。</p>
-        <div class="grid subjects" id="subjectGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">分野別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody5" hidden>
-        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。セクションで絞ると「A問題の寄生虫分野だけ」のように解けます。</p>
+        <p class="desc mode-desc">科目を選ぶと、年度も選べます。全年度を通して解くことも、年度を絞って解くこともできます。セクションで絞ると「A問題の寄生虫学だけ」のように、教科×年度×セクションで解けます。</p>
         <div class="filter-opts" role="group" aria-label="セクションの絞り込み" id="secFilterOpts">
           <button type="button" data-secfilter="all" aria-pressed="true">全セクション</button>
           <button type="button" data-secfilter="必須" aria-pressed="false">必須だけ</button>
@@ -624,6 +616,14 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
           <button type="button" data-secfilter="D" aria-pressed="false">Dだけ</button>
         </div>
         <p class="desc" id="secFilterNote" style="margin:10px 0 12px;color:var(--ink-2);font-size:13px"></p>
+        <div class="grid subjects" id="subjectGrid"></div>
+      </div>
+    </div>
+
+    <div class="sec mode-sec">
+      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">分野別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <div class="mode-body" id="modeBody5" hidden>
+        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
         <div class="list-picks" id="themeList"></div>
       </div>
     </div>
@@ -2178,7 +2178,8 @@ function updateFilterNote(){
   QUESTIONS.forEach(function(q){ if((s[q.id] || 0) > 0) seen++; });
   el.textContent = "既出（1回以上解いた）問題：" + seen + "問 ／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問（全" + QUESTIONS.length + "問）";
 }
-/* ================= 分野別のセクション絞り込み（全て／必須／A／B／C／D。選択は端末内に保存： kt_sec_filter） ================= */
+/* ================= 教科別のセクション絞り込み（全て／必須／A／B／C／D。選択は端末内に保存： kt_sec_filter） ================= */
+var currentSubjectStep = null;
 function currentSecFilter(){
   var f = lsGet("kt_sec_filter");
   return (["必須","A","B","C","D"].indexOf(f) >= 0) ? f : "all";
@@ -2194,7 +2195,7 @@ function updateSecFilterNote(){
   var f = currentSecFilter();
   el.textContent = f === "all"
     ? "全セクションの問題から出題します。"
-    : f + "問題だけに絞っています（肉球マークは、全セクションでそのテーマの全問を解いて全問正解したときだけ付きます）。";
+    : f + "問題だけに絞っています。";
 }
 function initSecFilterUI(onChange){
   var btns = document.querySelectorAll("[data-secfilter]");
@@ -3557,14 +3558,19 @@ function renderSectionStep(year){
   });
 }
 
-/* 教科別：まず科目を選び、次に年度（全年度または第○回）を選ぶ2段階 */
+/* 教科別：まず科目を選び、次に年度（全年度または第○回）を選ぶ2段階。
+   セクション絞り込み（kt_sec_filter）が有効な場合は件数・出題範囲の両方に適用する */
 function renderSubjectStep(subject){
+  currentSubjectStep = subject || null;
   var el = document.getElementById("subjectGrid"); el.innerHTML="";
+  var secF = currentSecFilter();
+  var secSuffix = secF !== "all" ? "（" + secF + "問題だけ）" : "";
   if(!subject){
     SUBJECTS.forEach(function(s){
-      var all = QUESTIONS.filter(function(q){return q.subject===s;});
+      var all = applySecFilter(QUESTIONS.filter(function(q){return q.subject===s;}));
       var b = document.createElement("button"); b.className="pick"; b.type="button";
-      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">全'+all.length+'問</span>';
+      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(secF === "all" ? "全" : "")+all.length+'問</span>';
+      if(!all.length){ b.disabled = true; b.style.opacity = ".45"; }
       b.addEventListener("click", function(){ renderSubjectStep(s); });
       el.appendChild(b);
     });
@@ -3575,17 +3581,25 @@ function renderSubjectStep(subject){
   back.innerHTML = '<span class="t" style="font-size:14.5px">\u2190 科目を選び直す</span><span class="m">'+subject+'を選択中</span>';
   back.addEventListener("click", function(){ renderSubjectStep(null); });
   el.appendChild(back);
-  var allList = QUESTIONS.filter(function(q){return q.subject===subject;});
+  var allList = applySecFilter(QUESTIONS.filter(function(q){return q.subject===subject;}));
   var bAll = document.createElement("button"); bAll.className="pick"; bAll.type="button";
-  bAll.innerHTML = '<span class="t">全年度</span><span class="m">全'+allList.length+'問</span>';
-  bAll.addEventListener("click", function(){ startQuiz(allList, subject+"（教科別）"); });
+  bAll.innerHTML = '<span class="t">全年度</span><span class="m">'+(secF === "all" ? "全" : "")+allList.length+'問</span>';
+  if(!allList.length){ bAll.disabled = true; bAll.style.opacity = ".45"; }
+  bAll.addEventListener("click", function(){
+    if(!allList.length) return;
+    startQuiz(allList, subject+"（教科別）"+secSuffix, {kind:"subject", subject:subject, secFilter:(secF !== "all" ? secF : null)});
+  });
   el.appendChild(bAll);
   YEARS.forEach(function(y){
     var list = allList.filter(function(q){return q.year===y;});
-    if(!list.length) return;
+    if(!list.length && secF === "all") return;
     var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+list.length+'問</span>';
-    b.addEventListener("click", function(){ startQuiz(list, subject+"（教科別・"+y+"）"); });
+    b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+(secF === "all" ? "全" : "")+list.length+'問</span>';
+    if(!list.length){ b.disabled = true; b.style.opacity = ".45"; }
+    b.addEventListener("click", function(){
+      if(!list.length) return;
+      startQuiz(list, subject+"（教科別・"+y+"）"+secSuffix, {kind:"subject", subject:subject, year:y, secFilter:(secF !== "all" ? secF : null)});
+    });
     el.appendChild(b);
   });
 }
@@ -3614,6 +3628,7 @@ function buildHome(){
     });
   }
   renderSubjectStep(null);
+  initSecFilterUI(function(){ renderSubjectStep(currentSubjectStep); });
   subjectGrid("subjectRandomGrid", 5, "科目別ランダム");
 
   document.getElementById("btnRandomAll").addEventListener("click", function(){
@@ -3628,26 +3643,20 @@ function buildHome(){
   QUESTIONS.forEach(function(q){ (bySubject[q.subject]=bySubject[q.subject]||[]).push(q); });
   var tl = document.getElementById("themeList");
   function themeOf(q){ return q.theme || "その他"; }
-  var currentThemeSubject = null;
   function renderThemeSubjects(){
-    currentThemeSubject = null;
     tl.innerHTML = "";
-    var secF = currentSecFilter();
     SUBJECTS.forEach(function(subj){
       var list = bySubject[subj] || [];
       if(!list.length) return;
-      var flist = applySecFilter(list);
       var tset = {};
       list.forEach(function(q){ tset[themeOf(q)] = 1; });
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">' + (secF === "all" ? "全" : "") + flist.length + '問</span>';
-      if(!flist.length){ b.disabled = true; b.style.opacity = ".45"; }
+      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">全' + list.length + '問</span>';
       b.addEventListener("click", function(){ renderThemeList(subj); });
       tl.appendChild(b);
     });
   }
   function renderThemeList(subj){
-    currentThemeSubject = subj;
     tl.innerHTML = "";
     var back = document.createElement("button"); back.className = "theme-row"; back.type = "button";
     back.innerHTML = '<span><span class="tt">&larr; 科目を選び直す</span><br /><span class="tm">科目の一覧に戻ります</span></span>';
@@ -3661,26 +3670,17 @@ function buildHome(){
       var ib = order.indexOf(b); if(ib < 0) ib = 9999;
       return ia - ib;
     });
-    var secF = currentSecFilter();
     names.forEach(function(t){
-      var list = applySecFilter(groups[t]);
+      var list = groups[t];
       var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
       var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + (yrText || "該当なし") + '</span></span><span class="pill">' + list.length + '問セット</span>';
-      if(!list.length){ b.disabled = true; b.style.opacity = ".45"; }
-      b.addEventListener("click", function(){
-        if(!list.length) return;
-        startQuiz(list, "類題：" + subj + "／" + t + (secF !== "all" ? "（" + secF + "問題だけ）" : ""), {kind:"theme", subject:subj, theme:t, secFilter:(secF !== "all" ? secF : null)});
-      });
+      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
+      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t, {kind:"theme", subject:subj, theme:t}); });
       tl.appendChild(b);
     });
   }
   renderThemeSubjects();
-  initSecFilterUI(function(){
-    if(currentThemeSubject) renderThemeList(currentThemeSubject);
-    else renderThemeSubjects();
-  });
   buildWrong();
   buildReview();
   renderSrsBanner();
