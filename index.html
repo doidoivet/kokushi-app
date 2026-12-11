@@ -614,7 +614,16 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <div class="sec mode-sec">
       <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">分野別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody5" hidden>
-        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
+        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。セクションで絞ると「A問題の寄生虫分野だけ」のように解けます。</p>
+        <div class="filter-opts" role="group" aria-label="セクションの絞り込み" id="secFilterOpts">
+          <button type="button" data-secfilter="all" aria-pressed="true">全セクション</button>
+          <button type="button" data-secfilter="必須" aria-pressed="false">必須だけ</button>
+          <button type="button" data-secfilter="A" aria-pressed="false">Aだけ</button>
+          <button type="button" data-secfilter="B" aria-pressed="false">Bだけ</button>
+          <button type="button" data-secfilter="C" aria-pressed="false">Cだけ</button>
+          <button type="button" data-secfilter="D" aria-pressed="false">Dだけ</button>
+        </div>
+        <p class="desc" id="secFilterNote" style="margin:10px 0 12px;color:var(--ink-2);font-size:13px"></p>
         <div class="list-picks" id="themeList"></div>
       </div>
     </div>
@@ -1091,11 +1100,9 @@ function advanceBlockReview(){
   var lastId = br.ids[br.ids.length - 1];
   session.blockReview = null;
   session.streakAtBlockStart = null;
-  var nextIdx = session.queue.indexOf(lastId) + 1;
   session.locked = false;
   session.lastAnswer = null;
-  if(nextIdx >= session.queue.length){ renderFinish(); }
-  else { session.idx = nextIdx; renderQuestion(); }
+  gotoNextUnansweredOrFinish();
 }
 /* ================= F5（2026-11-30）：連問ブロック内の「前の設問に戻る」 =================
    ブロックの解説を見る前なら、同じブロック内の前の設問に戻って回答を見直し・変更できる。
@@ -2086,6 +2093,7 @@ function hasPaw(key){ return !!loadPaw()[key]; }
 function checkPawAward(total, correct){
   if(!total || correct !== total || !session || !session.meta) return;
   var m = session.meta, key = null, unit = 0;
+  if(m.secFilter) return; /* セクションで絞ったセッションでは肉球を付けない */
   if(m.kind === "section"){
     unit = countBy(function(q){ return q.year === m.year && q.section === m.section; });
     if(total === unit) key = pawKeySection(m.year, m.section);
@@ -2169,6 +2177,44 @@ function updateFilterNote(){
   var s = loadSeen(), seen = 0;
   QUESTIONS.forEach(function(q){ if((s[q.id] || 0) > 0) seen++; });
   el.textContent = "既出（1回以上解いた）問題：" + seen + "問 ／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問（全" + QUESTIONS.length + "問）";
+}
+/* ================= 分野別のセクション絞り込み（全て／必須／A／B／C／D。選択は端末内に保存： kt_sec_filter） ================= */
+function currentSecFilter(){
+  var f = lsGet("kt_sec_filter");
+  return (["必須","A","B","C","D"].indexOf(f) >= 0) ? f : "all";
+}
+function applySecFilter(list){
+  var f = currentSecFilter();
+  if(f === "all") return list.slice();
+  return list.filter(function(q){ return q.section === f; });
+}
+function updateSecFilterNote(){
+  var el = document.getElementById("secFilterNote");
+  if(!el) return;
+  var f = currentSecFilter();
+  el.textContent = f === "all"
+    ? "全セクションの問題から出題します。"
+    : f + "問題だけに絞っています（肉球マークは、全セクションでそのテーマの全問を解いて全問正解したときだけ付きます）。";
+}
+function initSecFilterUI(onChange){
+  var btns = document.querySelectorAll("[data-secfilter]");
+  function sync(){
+    var f = currentSecFilter();
+    btns.forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-secfilter") === f ? "true" : "false");
+    });
+    updateSecFilterNote();
+  }
+  btns.forEach(function(b){
+    if(b.dataset && b.dataset.secBound) return;
+    if(b.dataset) b.dataset.secBound = "1";
+    b.addEventListener("click", function(){
+      lsSet("kt_sec_filter", b.getAttribute("data-secfilter"));
+      sync();
+      if(onChange) onChange();
+    });
+  });
+  sync();
 }
 function initFilterUI(){
   var btns = document.querySelectorAll("[data-filter]");
@@ -3582,20 +3628,26 @@ function buildHome(){
   QUESTIONS.forEach(function(q){ (bySubject[q.subject]=bySubject[q.subject]||[]).push(q); });
   var tl = document.getElementById("themeList");
   function themeOf(q){ return q.theme || "その他"; }
+  var currentThemeSubject = null;
   function renderThemeSubjects(){
+    currentThemeSubject = null;
     tl.innerHTML = "";
+    var secF = currentSecFilter();
     SUBJECTS.forEach(function(subj){
       var list = bySubject[subj] || [];
       if(!list.length) return;
+      var flist = applySecFilter(list);
       var tset = {};
       list.forEach(function(q){ tset[themeOf(q)] = 1; });
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">全' + list.length + '問</span>';
+      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">' + (secF === "all" ? "全" : "") + flist.length + '問</span>';
+      if(!flist.length){ b.disabled = true; b.style.opacity = ".45"; }
       b.addEventListener("click", function(){ renderThemeList(subj); });
       tl.appendChild(b);
     });
   }
   function renderThemeList(subj){
+    currentThemeSubject = subj;
     tl.innerHTML = "";
     var back = document.createElement("button"); back.className = "theme-row"; back.type = "button";
     back.innerHTML = '<span><span class="tt">&larr; 科目を選び直す</span><br /><span class="tm">科目の一覧に戻ります</span></span>';
@@ -3609,17 +3661,26 @@ function buildHome(){
       var ib = order.indexOf(b); if(ib < 0) ib = 9999;
       return ia - ib;
     });
+    var secF = currentSecFilter();
     names.forEach(function(t){
-      var list = groups[t];
+      var list = applySecFilter(groups[t]);
       var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
       var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
-      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t, {kind:"theme", subject:subj, theme:t}); });
+      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + (yrText || "該当なし") + '</span></span><span class="pill">' + list.length + '問セット</span>';
+      if(!list.length){ b.disabled = true; b.style.opacity = ".45"; }
+      b.addEventListener("click", function(){
+        if(!list.length) return;
+        startQuiz(list, "類題：" + subj + "／" + t + (secF !== "all" ? "（" + secF + "問題だけ）" : ""), {kind:"theme", subject:subj, theme:t, secFilter:(secF !== "all" ? secF : null)});
+      });
       tl.appendChild(b);
     });
   }
   renderThemeSubjects();
+  initSecFilterUI(function(){
+    if(currentThemeSubject) renderThemeList(currentThemeSubject);
+    else renderThemeSubjects();
+  });
   buildWrong();
   buildReview();
   renderSrsBanner();
@@ -3699,7 +3760,7 @@ function startQuizNow(list, label, meta){
   }
   /* 連問はブロック単位で並べる（ランダム系でもブロック内は問番号順に連番で出る） */
   var ordered = orderWithBlocks(pool, meta);
-  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, reportedCount:0, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[], elims:{}, deferred:{}, blockReview:null, streakAtBlockStart:null };
+  session = { queue: ordered.map(function(q){return q.id;}), idx:0, label:label, meta:meta||null, locked:false, answers:[], startedAt:Date.now(), reported:false, reportedCount:0, finished:false, filterSuffix:suffix, lastAnswer:null, picked:[], elims:{}, deferred:{}, blockReview:null, streakAtBlockStart:null, skipped:{} };
   streak = 0; maxStreak = 0; soundEnabled = true;
   var tab = document.getElementById("tab-quiz");
   tab.disabled = false; tab.style.opacity = "1"; tab.textContent = "演習中";
@@ -3707,6 +3768,109 @@ function startQuizNow(list, label, meta){
   renderQuestion();
 }
 function currentQ(){ return QUESTIONS.filter(function(q){return q.id===session.queue[session.idx];})[0]; }
+
+/* ================= スキップ（今は解かない） =================
+   未回答のまま次の問題へ進み、セッション中に戻って解ける。未回答は
+   正解・不正解・自己評価・SRS・間違えた問題・成績送信のどれにも入れない。
+   session.skipped は「スキップした問題ID」の集合で、途中セーブにも保持する。 */
+function sessionAnsweredIds(){
+  var s = {};
+  (session.answers || []).forEach(function(a){ if(a && a.id) s[a.id] = 1; });
+  if(session.deferred) Object.keys(session.deferred).forEach(function(id){ s[id] = 1; });
+  return s;
+}
+function sessionUnansweredIdxs(){
+  var ans = sessionAnsweredIds(), out = [];
+  session.queue.forEach(function(id, i){ if(!ans[id]) out.push(i); });
+  return out;
+}
+function sessionSkippedCount(){
+  if(!session || !session.skipped) return 0;
+  var ans = sessionAnsweredIds(), n = 0;
+  Object.keys(session.skipped).forEach(function(id){
+    if(session.queue.indexOf(id) >= 0 && !ans[id]) n++;
+  });
+  return n;
+}
+/* fromIdx より後ろの最初の未回答。無ければ先頭側の未回答（fromIdx 自身は除く）。無ければ -1 */
+function nextUnansweredIdx(fromIdx){
+  var un = sessionUnansweredIdxs(), i;
+  for(i = 0; i < un.length; i++){ if(un[i] > fromIdx) return un[i]; }
+  for(i = 0; i < un.length; i++){ if(un[i] !== fromIdx) return un[i]; }
+  return -1;
+}
+function gotoNextUnansweredOrFinish(){
+  var n = nextUnansweredIdx(session.idx);
+  if(n < 0){ renderFinish(); return; }
+  session.idx = n;
+  session.locked = false;
+  session.lastAnswer = null;
+  renderQuestion();
+  window.scrollTo({top:0});
+}
+function skipCurrentQuestion(){
+  if(!session || session.locked || session.blockReview || session.finished) return;
+  var q = currentQ();
+  if(!q) return;
+  if(!session.skipped) session.skipped = {};
+  session.skipped[q.id] = 1;
+  var n = nextUnansweredIdx(session.idx);
+  saveProgress();
+  if(n < 0){
+    showToast("未回答はこの問題だけです。解くか、「結果を見る」で未回答のまま終われます。");
+    renderQuestion();
+    return;
+  }
+  session.idx = n;
+  renderQuestion();
+  window.scrollTo({top:0});
+}
+function gotoFirstSkipped(){
+  if(!session || !session.skipped) return;
+  var ans = sessionAnsweredIds(), target = -1;
+  session.queue.forEach(function(id, i){
+    if(target < 0 && session.skipped[id] && !ans[id] && i !== session.idx) target = i;
+  });
+  if(target < 0){
+    session.queue.forEach(function(id, i){
+      if(target < 0 && session.skipped[id] && !ans[id]) target = i;
+    });
+  }
+  if(target >= 0 && target !== session.idx){
+    session.idx = target;
+    session.locked = false;
+    session.lastAnswer = null;
+    session.blockReview = null;
+    renderQuestion();
+    window.scrollTo({top:0});
+  }
+}
+/* 問題画面のスキップ系ボタン（スキップ／未回答へ戻る／未回答のまま結果を見る）を描く */
+function renderSkipSlot(){
+  var slot = document.getElementById("skipSlot");
+  if(!slot || !session) return;
+  var skipN = sessionSkippedCount();
+  var html = '<button type="button" class="btn secondary" id="btnSkip">スキップ</button>';
+  if(skipN > 0){
+    html += ' <button type="button" class="btn secondary" id="btnGotoUnans">未回答 ' + skipN + '問へ</button>';
+    html += ' <button type="button" class="btn ghost" id="btnFinishEarly">結果を見る</button>';
+  }
+  slot.innerHTML = html;
+  var sb = document.getElementById("btnSkip");
+  if(sb) sb.addEventListener("click", function(){ skipCurrentQuestion(); });
+  var gb = document.getElementById("btnGotoUnans");
+  if(gb) gb.addEventListener("click", function(){ gotoFirstSkipped(); });
+  var fb = document.getElementById("btnFinishEarly");
+  if(fb) fb.addEventListener("click", function(){
+    var un = sessionUnansweredIdxs().length;
+    if(un > 0 && !fb.dataset.armed){
+      fb.dataset.armed = "1";
+      fb.textContent = "未回答" + un + "問のまま結果を見る？もう一度押す";
+      return;
+    }
+    renderFinish();
+  });
+}
 
 function renderQuestion(){
   var q = currentQ();
@@ -3723,7 +3887,7 @@ function renderQuestion(){
     imgHtml = '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="問題の画像" decoding="async" />'; }).join("") + '</div>';
   }
   var html = '<div class="streak-bar" id="streakBar" aria-live="polite" aria-label="'+(streak > 0 ? ("現在 " + streak + "問連続正解中") : "連続正解カウンター")+'">' + streakPillHtml() + soundBtnHtml() + '</div>'
-    + '<div class="qmeta"><span class="tag year">'+q.year+'</span><span class="tag">'+q.subject+'</span><span class="tag theme">'+q.section+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+seenTagHtml(q)+srsTagHtml(q)+'</div>'
+    + '<div class="qmeta"><span class="tag year">'+q.year+'</span><span class="tag">'+q.subject+'</span><span class="tag theme">'+q.section+' 問'+q.qnum+'</span>'+linkedTagHtml(q)+seenTagHtml(q)+srsTagHtml(q)+((session.skipped && session.skipped[q.id]) ? '<span class="tag">スキップ中</span>' : '')+'</div>'
     + '<p class="qtext">'+textToHtml(fmtText(q.q))+'</p>' + imgHtml
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
@@ -3733,7 +3897,7 @@ function renderQuestion(){
   html += '</div>'
     + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
     + '<div class="explain" id="explainBox"></div><div id="memoSlot"></div>'
-    + '<div class="quiz-nav"><button type="button" class="btn secondary" id="btnQuit">中断して戻る</button><span id="nextSlot"></span></div>';
+    + '<div class="quiz-nav"><button type="button" class="btn secondary" id="btnQuit">中断して戻る</button><span id="skipSlot"></span><span id="nextSlot"></span></div>';
   document.getElementById("quizBody").innerHTML = html;
   bindSoundBtn();
   if(multi){
@@ -3887,6 +4051,7 @@ function renderQuestion(){
     if(savedPartial && showPartialResultView(savedPartial)){ window.scrollTo({top:0}); return; }
     showView("home");
   });
+  renderSkipSlot();
   saveProgress();
 }
 
@@ -3909,8 +4074,9 @@ function answer(picked){
   var blkPos = -1;
   if(blkMembers){
     blkPos = blkMembers.map(function(m){ return m.id; }).indexOf(q.id);
-    var othersHave = blkMembers.some(function(m){ return m.id !== q.id && !!deferredFor(m.id); });
-    if(blkPos === blkMembers.length - 1 && !othersHave) blkMembers = null; /* 相方の結果が無い最後の1問は従来どおり即記録＋解説表示 */
+    var othersPending = blkMembers.some(function(m){ return m.id !== q.id && session.deferred && session.deferred[m.id] && session.deferred[m.id].pending; });
+    var othersUnans = blkMembers.some(function(m){ return m.id !== q.id && !deferredFor(m.id); });
+    if(!othersUnans && !othersPending) blkMembers = null; /* 相方が全員記録済み（または相方の結果が無い最後の1問）は従来どおり即記録＋解説表示 */
   }
   if(blkMembers){
     if(!session.deferred) session.deferred = {};
@@ -3925,9 +4091,14 @@ function answer(picked){
     }
     session.lastAnswer = { picked:pickedArr, correct:correct };
     updateStreakPill();
-    if(blkPos < blkMembers.length - 1){
+    var nextMember = null;
+    for(var bmi = blkPos + 1; bmi < blkMembers.length; bmi++){
+      var bm = blkMembers[bmi];
+      if(!deferredFor(bm.id) && !(session.skipped && session.skipped[bm.id])){ nextMember = bm; break; }
+    }
+    if(nextMember){
       saveProgress();
-      session.idx = session.queue.indexOf(blkMembers[blkPos + 1].id);
+      session.idx = session.queue.indexOf(nextMember.id);
       renderQuestion();
       return;
     }
@@ -3987,10 +4158,27 @@ function answer(picked){
   bindHighlighting(box, q);
   bindEvalBtns(box, q);
   document.getElementById("progressBar").style.width = Math.round((session.idx+1)/session.queue.length*100) + "%";
-  var last = session.idx >= session.queue.length-1;
-  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">'+(last ? "結果を見る" : "次の問題へ")+'</button>';
+  var skipSlotEl = document.getElementById("skipSlot");
+  if(skipSlotEl) skipSlotEl.innerHTML = "";
+  var nextUnans = nextUnansweredIdx(session.idx);
+  var nextIsForward = nextUnans > session.idx;
+  var nextLabel = nextUnans < 0 ? "結果を見る" : (nextIsForward && nextUnans === session.idx + 1 ? "次の問題へ" : "未回答の問題へ");
+  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">'+nextLabel+'</button>'
+    + (nextUnans >= 0 && sessionSkippedCount() > 0 ? ' <button type="button" class="btn secondary" id="btnGotoUnans2">未回答 ' + sessionSkippedCount() + '問へ</button> <button type="button" class="btn ghost" id="btnFinishEarly2">結果を見る</button>' : '');
+  var gb2 = document.getElementById("btnGotoUnans2");
+  if(gb2) gb2.addEventListener("click", function(){ gotoFirstSkipped(); });
   document.getElementById("btnNext").addEventListener("click", function(){
-    if(last){ renderFinish(); } else { session.idx++; renderQuestion(); }
+    gotoNextUnansweredOrFinish();
+  });
+  var fb2 = document.getElementById("btnFinishEarly2");
+  if(fb2) fb2.addEventListener("click", function(){
+    var un = sessionUnansweredIdxs().length;
+    if(un > 0 && !fb2.dataset.armed){
+      fb2.dataset.armed = "1";
+      fb2.textContent = "未回答" + un + "問のまま結果を見る？もう一度押す";
+      return;
+    }
+    renderFinish();
   });
   updateSummary();
   saveProgress();
@@ -4112,9 +4300,10 @@ function finishViewHtml(label, correct, total, items, showStreak, partialInfo){
     else if(it.correct === false){ answered++; wrong++; }
   });
   var unans = total - answered;
-  var rate = total ? Math.round(correct/total*100) : 0;
+  var rate = answered ? Math.round(correct/answered*100) : 0;
   var html = '<div class="finish-card"><div class="big">'+rate+'<small>% 正答率</small></div>'
-    + '<p>'+correct+' / '+total+' 問正解 ・ 正解 '+correct+'問 ・ 不正解 '+wrong+'問'+(unans > 0 ? ' ・ 未回答 '+unans+'問' : '')+'</p>'
+    + '<p>'+correct+' / '+answered+' 問正解 ・ 正解 '+correct+'問 ・ 不正解 '+wrong+'問'+(unans > 0 ? ' ・ 未回答 '+unans+'問' : '')+'</p>'
+    + (unans > 0 && !partialInfo ? '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13px">正答率は回答済み分に対する割合です（未回答は正解・不正解のどちらにも数えていません）。</p>' : '')
     + '<p>'+escapeHtml(label)+'</p>'
     + (partialInfo ? '<p class="desc" style="margin:0;color:var(--ink-2);font-size:13px">中断時点までの結果です（全'+partialInfo.totalAll+'問中 '+total+'問に回答）。正答率は回答済み分に対する割合です。</p>' : '')
     + (showStreak ? maxStreakHtml() : '')
@@ -4266,7 +4455,7 @@ function openLastResult(){
     document.getElementById("quizLabel").textContent = d.label + (d.partial ? "（中断時の結果）" : "（結果）");
     document.getElementById("quizCount").textContent = d.partial ? "中断" : "完了";
     document.getElementById("progressBar").style.width = (d.partial && d.totalAll) ? Math.round(d.total/d.totalAll*100) + "%" : "100%";
-    document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.total, d.items, false, d.partial ? { totalAll: (d.totalAll || d.total) } : null);
+    document.getElementById("quizBody").innerHTML = finishViewHtml(d.label, d.correct, d.items.length, d.items, false, d.partial ? { totalAll: (d.totalAll || d.total) } : null);
     bindFinishView(d.items, { label: d.label, partial: !!d.partial });
     var tab = document.getElementById("tab-quiz");
     if(tab){ tab.disabled = false; tab.style.opacity = "1"; }
@@ -4284,6 +4473,7 @@ function openLastResult(){
 }
 
 function renderFinish(){
+  commitAllPendingDeferred(); /* 連問ブロックの保留回答を記録してから集計する */
   session.finished = true;
   if(!(session.meta && session.meta.kind === "srs")) clearProgress();
   var ids = session.queue;
@@ -4295,7 +4485,8 @@ function renderFinish(){
   document.getElementById("quizCount").textContent = "完了";
   var items = sessionResultItems();
   /* 直近の完了セッションを端末内に保存し、ホームの「前回の結果」から見直しを再表示できるようにする */
-  try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: total, items: items })); }catch(e){}
+  var answeredN = items.filter(function(it){ return it.correct !== null; }).length;
+  try{ lsSet("kt_last_result", JSON.stringify({ label: session.label, at: new Date().toISOString(), correct: correct, total: answeredN, items: items, unans: total - answeredN, totalAll: total })); }catch(e){}
   document.getElementById("quizCount").textContent = "完了";
   document.getElementById("quizBody").innerHTML = finishViewHtml(session.label, correct, total, items, true);
   bindFinishView(items, { label: session.label, partial: false });
@@ -4320,7 +4511,7 @@ function saveProgress(){
     answers:session.answers, reportedCount:(session.reportedCount || 0), reported:((session.reportedCount || 0) > 0 && (session.reportedCount || 0) >= session.answers.length),
     filterSuffix:session.filterSuffix || "",
     locked:!!session.locked, lastAnswer:session.lastAnswer || null, picked:session.picked || [],
-    elims:session.elims || {}, deferred:session.deferred || null, blockReview:session.blockReview || null, streakAtBlockStart:(session.streakAtBlockStart != null ? session.streakAtBlockStart : null),
+    elims:session.elims || {}, deferred:session.deferred || null, blockReview:session.blockReview || null, streakAtBlockStart:(session.streakAtBlockStart != null ? session.streakAtBlockStart : null), skipped:session.skipped || {},
     streak:streak, maxStreak:maxStreak, soundEnabled:soundEnabled,
     answerLog: answerLog.map(function(h){
       return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:(h.at instanceof Date ? h.at.toISOString() : h.at) };
@@ -4423,7 +4614,7 @@ function restoreSession(d){
   var restoredQueue = d.queue.slice();
   var repairedQueue = repairQueueTail(restoredQueue, d.idx);
   if(repairedQueue[d.idx] === restoredQueue[d.idx]) restoredQueue = repairedQueue;
-  session = { queue:restoredQueue, idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, reportedCount:reportedCountOf(d), finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[], elims:d.elims || {}, deferred:d.deferred || {}, blockReview:d.blockReview || null, streakAtBlockStart:(d.streakAtBlockStart != null ? d.streakAtBlockStart : null) };
+  session = { queue:restoredQueue, idx:d.idx, label:d.label, meta:d.meta || null, locked:false, answers:d.answers || [], startedAt:Date.now(), reported:!!d.reported, reportedCount:reportedCountOf(d), finished:false, filterSuffix:d.filterSuffix || "", lastAnswer:null, picked:[], elims:d.elims || {}, deferred:d.deferred || {}, blockReview:d.blockReview || null, streakAtBlockStart:(d.streakAtBlockStart != null ? d.streakAtBlockStart : null), skipped:d.skipped || {} };
   answerLog = (d.answerLog || []).map(function(h){
     return { qId:h.qId, correct:h.correct, subject:h.subject, year:h.year, theme:h.theme, picked:h.picked, at:new Date(h.at) };
   });
@@ -4502,11 +4693,17 @@ function restoreAnsweredUI(q){
   bindHighlighting(box, q);
   bindEvalBtns(box, q);
   document.getElementById("progressBar").style.width = Math.round((session.idx + 1) / session.queue.length * 100) + "%";
-  var lastQ = session.idx >= session.queue.length - 1;
-  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">' + (lastQ ? "結果を見る" : "次の問題へ") + '</button>';
+  var skipSlotEl2 = document.getElementById("skipSlot");
+  if(skipSlotEl2) skipSlotEl2.innerHTML = "";
+  var nextUnans2 = nextUnansweredIdx(session.idx);
+  var nextLabel2 = nextUnans2 < 0 ? "結果を見る" : (nextUnans2 === session.idx + 1 ? "次の問題へ" : "未回答の問題へ");
+  document.getElementById("nextSlot").innerHTML = '<button type="button" class="btn" id="btnNext">' + nextLabel2 + '</button>'
+    + (!session.blockReview && nextUnans2 >= 0 && sessionSkippedCount() > 0 ? ' <button type="button" class="btn secondary" id="btnGotoUnans2">未回答 ' + sessionSkippedCount() + '問へ</button>' : '');
+  var gb3 = document.getElementById("btnGotoUnans2");
+  if(gb3) gb3.addEventListener("click", function(){ gotoFirstSkipped(); });
   document.getElementById("btnNext").addEventListener("click", function(){
     if(session.blockReview){ advanceBlockReview(); return; }
-    if(lastQ){ renderFinish(); } else { session.idx++; session.locked = false; session.lastAnswer = null; renderQuestion(); }
+    gotoNextUnansweredOrFinish();
   });
   saveProgress();
 }
@@ -5272,6 +5469,7 @@ function f3RenderExamQ(){
     + '<button type="button" class="btn secondary" id="f3Prev"'+(ex.idx <= sec.start ? " disabled" : "")+'>前の問題</button>'
     + '<button type="button" class="btn secondary'+(ex.marks[ex.idx] ? " f3-marked" : "")+'" id="f3Mark">見直し'+(ex.marks[ex.idx] ? " ✓" : "")+'</button>'
     + '<button type="button" class="btn secondary" id="f3Next"'+(ex.idx >= sec.end ? " disabled" : "")+'>次の問題</button>'
+    + '<button type="button" class="btn secondary" id="f3Skip">スキップ</button>'
     + '</div>'
     + f3ExamGridHtml()
     + '<div class="f3-exam-foot">'
@@ -5319,6 +5517,13 @@ function f3RenderExamQ(){
   if(next) next.addEventListener("click", function(){ if(ex.idx < sec.end){ ex.idx++; ex.finishArmed = false; ex.quitArmed = false; f3RenderExamQ(); window.scrollTo({top:0}); } });
   var mark = document.getElementById("f3Mark");
   if(mark) mark.addEventListener("click", function(){ ex.marks[ex.idx] = !ex.marks[ex.idx]; f3RenderExamQ(); });
+  var skipBtn = document.getElementById("f3Skip");
+  if(skipBtn) skipBtn.addEventListener("click", function(){
+    ex.marks[ex.idx] = true; /* スキップした問題は見直しマークを付けて後から戻れるようにする */
+    ex.finishArmed = false; ex.quitArmed = false;
+    if(ex.idx < sec.end) ex.idx++;
+    f3RenderExamQ(); window.scrollTo({top:0});
+  });
   document.querySelectorAll("#quizBody .f3-num").forEach(function(btn){
     btn.addEventListener("click", function(){
       ex.idx = parseInt(btn.getAttribute("data-go"), 10);
@@ -5346,9 +5551,11 @@ function f3FinishExam(timeout){
   var logEntries = [];
   ex.list.forEach(function(q, i){
     var picked = ex.picks[i] || [];
-    var correct = picked.length ? (isMulti(q) ? isExactMatch(picked, q) : answerIdxs(q).indexOf(picked[0]) >= 0) : false;
-    answers.push({ subject: q.subject, correct: correct });
-    logEntries.push({ qId: q.id, correct: correct, subject: q.subject, year: q.year, theme: (q.section + " 問" + q.qnum), picked: (isMulti(q) ? picked.slice() : (picked.length ? picked[0] : -1)), at: new Date() });
+    var unans = !picked.length;
+    var correct = unans ? false : (isMulti(q) ? isExactMatch(picked, q) : answerIdxs(q).indexOf(picked[0]) >= 0);
+    answers.push({ subject: q.subject, correct: correct, unans: unans, id: q.id, picked: picked.slice() });
+    if(unans) return; /* 未回答（スキップ）は成績・SRS・間違えた問題・送信のどれにも入れない */
+    logEntries.push({ qId: q.id, correct: correct, subject: q.subject, year: q.year, theme: (q.section + " 問" + q.qnum), picked: (isMulti(q) ? picked.slice() : picked[0]), at: new Date() });
     recordCumStats(q, correct);
     recordSeen(q.id);
     updateWrong(q.id, correct);
@@ -5358,23 +5565,26 @@ function f3FinishExam(timeout){
   for(var li = logEntries.length - 1; li >= 0; li--) answerLog.unshift(logEntries[li]);
   updateSummary();
   /* 成績送信は通常モードと同じ仕組み（モード名「模試（第○回）」） */
-  session = { queue: ex.list.map(function(q){ return q.id; }), idx: ex.list.length - 1, label: "模試（" + ex.year + "）", meta: { kind: "exam", year: ex.year }, locked: false, answers: answers, startedAt: ex.startedAt, reported: false, reportedCount: 0, finished: true, filterSuffix: "", lastAnswer: null, picked: [] };
+  var answeredOnly = answers.filter(function(a){ return !a.unans; });
+  session = { queue: ex.list.map(function(q){ return q.id; }), idx: ex.list.length - 1, label: "模試（" + ex.year + "）", meta: { kind: "exam", year: ex.year }, locked: false, answers: answeredOnly, startedAt: ex.startedAt, reported: false, reportedCount: 0, finished: true, filterSuffix: "", lastAnswer: null, picked: [], skipped: {} };
   checkpointSessionTime();
   checkStudyMilestone();
   session.reported = true;
-  session.reportedCount = answers.length;
-  try{ enqueueReport(buildSessionReport(true)); }catch(e){}
+  session.reportedCount = answeredOnly.length;
+  if(answeredOnly.length){ try{ enqueueReport(buildSessionReport(true)); }catch(e){} }
   var result = { year: ex.year, list: ex.list, picks: ex.picks, marks: ex.marks, answers: answers, timeout: !!timeout };
   f3Exam = null;
   f3RenderExamResult(result);
 }
 function f3RenderExamResult(r){
   var total = r.list.length;
-  var correct = 0;
-  r.answers.forEach(function(a){ if(a.correct) correct++; });
-  var rate = total ? Math.round(correct/total*100) : 0;
+  var correct = 0, unans = 0;
+  r.answers.forEach(function(a){ if(a.unans) unans++; else if(a.correct) correct++; });
+  var answered = total - unans;
+  var rate = answered ? Math.round(correct/answered*100) : 0;
   var secMap = {}, subMap = {};
   r.list.forEach(function(q, i){
+    if(r.answers[i].unans) return;
     var c = r.answers[i].correct;
     if(!secMap[q.section]) secMap[q.section] = { t:0, c:0 };
     secMap[q.section].t++; if(c) secMap[q.section].c++;
@@ -5383,7 +5593,7 @@ function f3RenderExamResult(r){
   });
   var h = secMap["必須"] || { t:0, c:0 };
   var hRate = h.t ? h.c/h.t : 0;
-  var restT = total - h.t, restC = correct - h.c;
+  var restT = answered - h.t, restC = correct - h.c;
   var restRate = restT ? restC/restT : 0;
   function barRows(map, order){
     var html = "";
@@ -5397,8 +5607,8 @@ function f3RenderExamResult(r){
     });
     return html;
   }
-  var html = '<div class="finish-card"><div class="big">'+correct+'<small> / '+total+' 問正解</small></div>'
-    + '<p>正答率 '+rate+'% ・ 模試（'+escapeHtml(r.year)+'）'+(r.timeout ? " ・ 時間切れで終了" : "")+'</p>'
+  var html = '<div class="finish-card"><div class="big">'+correct+'<small> / '+answered+' 問正解</small></div>'
+    + '<p>正答率 '+rate+'% ・ 模試（'+escapeHtml(r.year)+'）'+(unans > 0 ? ' ・ 未回答 '+unans+'問（正答率は回答済み分に対する割合です）' : '')+(r.timeout ? " ・ 時間切れで終了" : "")+'</p>'
     + '<div class="f3-pass">'
     + '<p>必須問題：'+Math.round(hRate*100)+'%（合格ライン目安 70%）… '+(hRate >= 0.7 ? "達成" : "未達")+'</p>'
     + '<p>必須以外：'+Math.round(restRate*100)+'%（合格ライン目安 60%）… '+(restRate >= 0.6 ? "達成" : "未達")+'</p>'
@@ -5416,8 +5626,7 @@ function f3RenderExamResult(r){
     var stemFull = fmtText(q.q);
     var stem = stemFull.length > 90 ? stemFull.slice(0, 90) + "…" : stemFull;
     html += '<li class="review-item" data-qid="'+escapeHtml(q.id)+'">'
-      + '<div class="rmeta"><span class="tag '+(c ? "seen" : "f3-ngtag")+'">'+(c ? "○ 正解" : "× 不正解")+'</span>'
-      + '<span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
+      + '<div class="rmeta">'+(r.answers[i].unans ? '<span class="tag">未回答</span>' : '<span class="tag '+(c ? "seen" : "f3-ngtag")+'">'+(c ? "○ 正解" : "× 不正解")+'</span>')       + '<span class="tag year">'+escapeHtml(q.year)+'</span><span class="tag theme">'+escapeHtml(q.section)+' 問'+q.qnum+'</span><span class="tag">'+escapeHtml(q.subject)+'</span>'
       + (r.marks[i] ? '<span class="tag">見直し</span>' : '')
       + '</div>'
       + '<p class="rq">'+escapeHtml(stem)+'</p>'
@@ -5502,7 +5711,7 @@ try{ f3Init(); }catch(e){}
      含まない応答を見て同期だけを静かに無効化する。通常の
      成績送信・無効化チェックには一切影響しない。
    ================================================================ */
-var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sync_merged"];
+var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sec_filter","kt_sync_merged"];
 var syncUnsupported = false;
 var syncBusy = false;
 var syncPushTimer = null;
