@@ -1266,7 +1266,7 @@ function isExactMatch(pickedArr, q){
   return pickedArr.every(function(i){ return ans.indexOf(i) >= 0; });
 }
 function answerLabel(q){
-  return answerIdxs(q).map(function(i){ return (i+1)+"．"+escapeHtml(q.choices[i]); }).join(" ／ ");
+  return answerIdxs(q).map(function(i){ return (i+1)+"．"+escapeHtml(fmtChoice(q.choices[i])); }).join(" ／ ");
 }
 
 /* ================= 状態（セッション内のみ保持） ================= */
@@ -2650,6 +2650,20 @@ function computeReflowCore(raw){
   for(var li = 0; li < lines.length; li++){
     var line = lines[li];
     for(var ci = 0; ci < line.length; ci++){
+      /* 組合せ問題の区切りの長いダッシュ列（3文字以上）は表示上「／」1文字に
+         短縮する（2026-12-14 ユーザー指摘「ハイフンが多くて見づらい」）。
+         データは書き換えず、オフセット対応表でハイライト位置を保つ。 */
+      if("-‐‑‒–—―─━ー".indexOf(line[ci]) >= 0){
+        var runEnd = ci;
+        while(runEnd < line.length && "-‐‑‒–—―─━ー".indexOf(line[runEnd]) >= 0) runEnd++;
+        if(runEnd - ci >= 3){
+          for(var rk = ci; rk < runEnd; rk++) newOfRaw[pos + rk] = text.length;
+          rawOfNew.push(pos + ci);
+          text += "／";
+          ci = runEnd - 1;
+          continue;
+        }
+      }
       newOfRaw[pos + ci] = text.length;
       rawOfNew.push(pos + ci);
       text += line[ci];
@@ -2773,6 +2787,11 @@ function computeReflow(raw){
   return { text: core.text, newOfRaw: newOfRaw, rawOfNew: rawOfNew };
 }
 function fmtText(s){ return computeReflow(s).text; }
+/* 選択肢表示用：組合せの区切りの長いダッシュ列（3文字以上）を「 ／ 」に短縮する。
+   選択肢テキスト自体（データ・正誤判定・記録）には触れない表示レイヤーのみ。 */
+function fmtChoice(c){
+  return String(c == null ? "" : c).replace(/\s*[-\u2010\u2011\u2012\u2013\u2014\u2015\u2500\u2501\u30fc]{3,}\s*/g, " \uff0f ").replace(/^\s+|\s+$/g, "");
+}
 var __reflowCache = {};
 function reflowInfoFor(q){
   var c = __reflowCache[q.id];
@@ -3892,7 +3911,7 @@ function renderQuestion(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでから「回答する」を押してください。'+need+'つとも合って初めて正解です（1つだけ合っていても不正解になります）。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c,i){
-    html += '<div class="choice-row"><button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span></button><button type="button" class="elim" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
+    html += '<div class="choice-row"><button type="button" class="choice" data-i="'+i+'"'+(multi ? ' aria-pressed="false"' : '')+'><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(fmtChoice(c))+'</span></button><button type="button" class="elim" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
   });
   html += '</div>'
     + (multi ? '<div class="multi-actions"><button type="button" class="btn" id="btnConfirm" disabled>回答する</button><span class="multi-hint" id="multiHint">0 / '+need+' 選択中</span></div>' : '')
@@ -5462,7 +5481,7 @@ function f3RenderExamQ(){
     + (multi ? '<p class="multi-note">この問題は正解が'+need+'つあります。選択肢を'+need+'つ選んでください。'+need+'つとも合って初めて正解です。</p>' : '')
     + '<div class="choices" role="group" aria-label="選択肢">';
   q.choices.forEach(function(c, i){
-    html += '<div class="choice-row"><button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(c)+'</span></button><button type="button" class="elim'+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
+    html += '<div class="choice-row"><button type="button" class="choice'+(picked.indexOf(i) >= 0 ? " selected" : "")+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-i="'+i+'"><span class="no">'+nums[i]+'</span><span class="ctext">'+escapeHtml(fmtChoice(c))+'</span></button><button type="button" class="elim'+(ex.elims[ex.idx].indexOf(i) >= 0 ? " eliminated" : "")+'" data-elim="'+i+'" aria-label="この選択肢を除外する"><span class="elim-c">×</span></button></div>';
   });
   html += '</div>'
     + '<div class="quiz-nav">'
@@ -6222,7 +6241,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":25,"65":24,"66":28,"67":26,"68":29,"69":27,"70":28,"71":30,"72":30,"73":31,"74":32,"75":32,"76":30,"77":35};
+var KT_DATA_VERSIONS = {"64":25,"65":24,"66":29,"67":26,"68":30,"69":28,"70":28,"71":30,"72":30,"73":31,"74":32,"75":32,"76":30,"77":35};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
