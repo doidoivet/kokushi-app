@@ -2622,7 +2622,7 @@ function computeReflowCore(raw){
     if(inTable[i] && inTable[i + 1]) join = false;
     if(curT === "" || nxtT === "") join = false;
     else if(/[。！？][」』）)】]*$/.test(curT)) join = false;
-    else if(/^[・●○×※①②③④⑤⑥⑦⑧⑨⑩]/.test(nxtT)) join = false;
+    else if(/^[・•●○×※①②③④⑤⑥⑦⑧⑨⑩]/.test(nxtT)) join = false;
     else if(/^[0-9０-９]/.test(nxtT)) join = false;
     else if(/^[(（][0-9０-９]/.test(nxtT)) join = false;
     else if(/^[a-eａ-ｅ](?=[．.、)）\s]|$)/.test(nxtT)) join = false;
@@ -2758,15 +2758,51 @@ function extraInsertions(raw){
   list.sort(function(a, b){ return a.pos - b.pos; });
   return list;
 }
+/* 表示レイヤーで削除する文字範囲（[開始, 終了) の raw オフセット）の一覧。
+   - 「解説」「問N解説」「解答・解説」だけの行は見出しの重複混入として行ごと除去
+     （UI側に「解説」見出しがあるため）。行頭の「解説：」「解説　」接頭辞も除去。
+   - 箇条書きマーカー（•／・／●）だけの行は、直後の改行を削除して項目と連結。
+   - 「-」だけの行は前後の改行を削除して前後と連結（組合せの区切り）。
+   削除した文字はオフセット対応表で吸収されるため、ハイライト位置は保たれる。 */
+function deletionRanges(raw){
+  var ranges = [], lines = raw.split("\n"), pos = 0;
+  for(var i = 0; i < lines.length; i++){
+    var line = lines[i], t = line.replace(/^\s+|\s+$/g, "");
+    var lineEnd = pos + line.length;
+    if(/^(問[0-9０-９]+\s*)?解説[：:]?$/.test(t) || t === "解答・解説"){
+      if(i + 1 < lines.length) ranges.push([pos, lineEnd + 1]);
+      else if(pos > 0) ranges.push([pos - 1, lineEnd]);
+      else ranges.push([pos, lineEnd]);
+    } else {
+      var m = /^\s*解説(?:[：:]\s*|[　\s]+)/.exec(line);
+      if(m && line.slice(m[0].length).replace(/\s/g, "") !== "")
+        ranges.push([pos, pos + m[0].length]);
+    }
+    if((t === "•" || t === "・" || t === "●") && i + 1 < lines.length
+        && lines[i + 1].replace(/\s/g, "") !== "")
+      ranges.push([lineEnd, lineEnd + 1]);
+    if(t === "-" && i > 0 && i + 1 < lines.length
+        && lines[i - 1].replace(/\s/g, "") !== ""
+        && lines[i + 1].replace(/\s/g, "") !== ""){
+      ranges.push([pos - 1, pos]);
+      ranges.push([lineEnd, lineEnd + 1]);
+    }
+    pos = lineEnd + 1;
+  }
+  return ranges;
+}
 function computeReflow(raw){
   raw = String(raw == null ? "" : raw);
   var ins = extraInsertions(raw);
-  if(!ins.length) return computeReflowCore(raw);
+  var dels = deletionRanges(raw);
+  if(!ins.length && !dels.length) return computeReflowCore(raw);
   /* 挿入した文字列で整形し、オフセット対応表を合成する。
      挿入した文字は「挿入先の raw 位置」に対応づけるため、ハイライトの
      保存オフセット（raw 基準）は従来どおり往復変換できる。 */
   var byPos = {};
   ins.forEach(function(it){ (byPos[it.pos] = byPos[it.pos] || []).push(it.ch); });
+  var deleted = new Array(raw.length);
+  dels.forEach(function(r){ for(var d = r[0]; d < r[1] && d < raw.length; d++) deleted[d] = true; });
   var mod = "", modToRaw = [], rawToMod = new Array(raw.length + 1);
   function emitIns(k){
     if(byPos[k]) byPos[k].forEach(function(ch){ modToRaw.push(k); mod += ch; });
@@ -2774,6 +2810,7 @@ function computeReflow(raw){
   for(var k = 0; k < raw.length; k++){
     emitIns(k);
     rawToMod[k] = mod.length;
+    if(deleted[k]) continue;
     modToRaw.push(k);
     mod += raw[k];
   }
