@@ -156,6 +156,10 @@
   .qtext{font-size:17.5px;font-weight:700;line-height:1.75;margin:0 0 16px;white-space:pre-wrap}
   @media(min-width:720px){.qtext{font-size:18.5px}}
   .qimgs{display:grid;gap:10px;margin:0 0 16px}
+  .qimgs img.qimg{cursor:zoom-in}
+  .img-zoom{position:fixed;inset:0;z-index:9999;background:rgba(20,18,14,.92);overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
+  .img-zoom img{width:200%;max-width:none;height:auto;display:block;margin:auto;cursor:zoom-out}
+  .img-zoom.fit img{width:100%}
   .qimgs img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
   .qimg-wrap{position:relative;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .qimg-wrap img.qimg{border:none;border-radius:0}
@@ -860,6 +864,20 @@ if(window.MutationObserver && document.body){
   }).observe(document.body, {childList:true, subtree:true});
 }
 ktApplyWatermarks();
+
+/* 画像タップ拡大: 問題・解説画像をタップすると全画面で2倍幅表示、再タップで等倍/閉じる */
+document.addEventListener("click", function(e){
+  var t = e.target;
+  if(t && t.classList && t.classList.contains("qimg")){
+    var ov = document.createElement("div"); ov.className = "img-zoom";
+    var im = document.createElement("img"); im.src = t.src; im.alt = t.alt || "";
+    ov.appendChild(im); document.body.appendChild(ov);
+    ov.addEventListener("click", function(){
+      if(ov.classList.contains("fit")){ ov.remove(); }
+      else { ov.classList.add("fit"); }
+    });
+  }
+});
 
 var YEARS = [];
 QUESTIONS.forEach(function(q){ if(YEARS.indexOf(q.year)<0) YEARS.push(q.year); });
@@ -6278,7 +6296,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":27,"65":25,"66":31,"67":28,"68":32,"69":31,"70":30,"71":33,"72":32,"73":35,"74":35,"75":34,"76":33,"77":38};
+var KT_DATA_VERSIONS = {"64":27,"65":25,"66":32,"67":29,"68":33,"69":32,"70":31,"71":34,"72":33,"73":36,"74":36,"75":35,"76":34,"77":38};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
