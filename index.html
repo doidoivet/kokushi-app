@@ -265,6 +265,10 @@
   .related-card .rchoice{padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;margin:6px 0;background:var(--card-2)}
   .related-card .rchoice.is-answer{border-color:var(--ok);background:var(--ok-bg);font-weight:700}
 
+  .related-answer-toggle{margin:14px 0 2px;background:var(--card-2);border:1.5px solid var(--line);color:var(--ink);padding:9px 18px;border-radius:999px;font-weight:700;font-size:14px;min-height:44px;cursor:pointer}
+  .related-answer-toggle:hover{border-color:#C9BFA6}
+  .related-answer[hidden]{display:none}
+
   /* Accordion（開閉式：自信なし／メモ一覧） */
   .acc-wrap{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card-2);overflow:hidden}
   .acc-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:transparent;border:none;padding:13px 14px;text-align:left;cursor:pointer;min-height:56px;color:var(--ink)}
@@ -1914,6 +1918,22 @@ function bindRelated(container, q){
   container.querySelectorAll(".related-item").forEach(function(btn){
     btn.addEventListener("click", function(){ openRelatedQuestion(btn.getAttribute("data-related-id")); });
   });
+  var ansToggle = container.querySelector(".related-answer-toggle");
+  var ansBox = container.querySelector(".related-answer");
+  if(ansToggle && ansBox){
+    ansToggle.addEventListener("click", function(){
+      var open = ansBox.hidden;
+      ansBox.hidden = !open;
+      ansToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      ansToggle.textContent = open ? "答え・解説を閉じる" : "答え・解説を見る";
+      if(open && q){
+        var ansIdx = answerIdxs(q);
+        container.querySelectorAll("[data-related-choice]").forEach(function(el){
+          if(ansIdx.indexOf(parseInt(el.getAttribute("data-related-choice"), 10)) >= 0) el.classList.add("is-answer");
+        });
+      }
+    });
+  }
 }
 function relatedBodyHtml(q){
   var nums = ["1","2","3","4","5"];
@@ -1925,14 +1945,16 @@ function relatedBodyHtml(q){
     html += '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="問題の画像" decoding="async" />'; }).join("") + "</div>";
   }
   (q.choices || []).forEach(function(c, i){
-    html += '<div class="rchoice' + (ansIdx.indexOf(i) >= 0 ? " is-answer" : "") + '">' + nums[i] + "　" + escapeHtml(fmtChoice(c)) + "</div>";
+    html += '<div class="rchoice" data-related-choice="' + i + '">' + nums[i] + "　" + escapeHtml(fmtChoice(c)) + "</div>";
   });
-  html += '<p class="ans" style="margin-top:12px">正解：' + answerLabel(q) + "</p>"
+  html += '<button type="button" class="related-answer-toggle" aria-expanded="false">答え・解説を見る</button>'
+    + '<div class="related-answer" hidden>'
+    + '<p class="ans" style="margin-top:12px">正解：' + answerLabel(q) + "</p>"
     + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + "</p>";
   if(q.expl_images && q.expl_images.length){
     html += '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + "</div>";
   }
-  html += relatedHtml(q);
+  html += "</div>" + relatedHtml(q);
   return html;
 }
 function openRelatedQuestion(id){
