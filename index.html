@@ -248,6 +248,23 @@
   .eval-acc{margin-top:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
   .eval-acc .acc-head{min-height:48px;padding:10px 14px}
 
+  /* 関連問題（控えめな1行トグル） */
+  .related{margin:14px 0 2px}
+  .related-toggle{background:none;border:none;padding:6px 2px;color:var(--accent-dark);font-weight:700;font-size:13.5px;cursor:pointer}
+  .related-toggle:hover{text-decoration:underline}
+  .related-list{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 2px}
+  .related-list[hidden]{display:none}
+  .related-item{background:var(--card-2);border:1.5px solid var(--line);color:var(--ink-2);padding:7px 13px;border-radius:999px;font-weight:700;font-size:13px;min-height:38px;cursor:pointer}
+  .related-item:hover{border-color:#C9BFA6}
+  .related-modal{position:fixed;inset:0;z-index:60;background:rgba(46,44,38,.45);display:none;align-items:flex-start;justify-content:center;padding:18px}
+  .related-modal.show{display:flex}
+  .related-card{background:var(--card);border-radius:16px;padding:18px;max-width:720px;width:100%;max-height:88vh;overflow:auto;box-shadow:var(--shadow);margin-top:3vh}
+  .related-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .related-title{font-size:16px;font-weight:800}
+  .related-close{font-size:20px;line-height:1;background:none;border:none;color:var(--ink-2);padding:4px 8px;cursor:pointer}
+  .related-card .rchoice{padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;margin:6px 0;background:var(--card-2)}
+  .related-card .rchoice.is-answer{border-color:var(--ok);background:var(--ok-bg);font-weight:700}
+
   /* Accordion（開閉式：自信なし／メモ一覧） */
   .acc-wrap{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card-2);overflow:hidden}
   .acc-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:transparent;border:none;padding:13px 14px;text-align:left;cursor:pointer;min-height:56px;color:var(--ink)}
@@ -767,6 +784,13 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <div class="materials-card">
     <div class="materials-head"><span class="materials-title">資料</span><button type="button" class="materials-close" id="btnMaterialsClose" aria-label="閉じる">×</button></div>
     <div class="materials-list" id="materialsList"></div>
+  </div>
+</div>
+
+<div class="related-modal" id="relatedModal" role="dialog" aria-label="関連問題">
+  <div class="related-card">
+    <div class="related-head"><span class="related-title" id="relatedTitle">関連問題</span><button type="button" class="related-close" id="btnRelatedClose" aria-label="閉じる">×</button></div>
+    <div id="relatedBody"></div>
   </div>
 </div>
 
@@ -1838,6 +1862,108 @@ function evalSetLevel(map, id, lv){
   if(lad[0] === 0){ map[id] = { lv: lv, st: 0, due: null, nl: LAUNCH_NO + 1 }; }
   else { map[id] = { lv: lv, st: 0, due: srsDateStrPlus(lad[0]), nl: null }; }
 }
+/* ================= 関連問題リンク（2026-12-19） =================
+   解説画面の下に控えめな1行トグルだけを置く。開くと同分野・同テーマの
+   問題を最大3件表示し、タップで読み取り専用モーダルを開く。
+   セッション・記録・SRS・自己評価には触れない。 */
+function relatedHash(s){ var h = 0; for(var i = 0; i < s.length; i++){ h = ((h << 5) - h + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+function relatedQuestions(q){
+  var bi = (typeof BLOCK_OF !== "undefined") ? BLOCK_OF[q.id] : null;
+  var blockIds = {};
+  if(bi != null && typeof LINK_BLOCKS !== "undefined" && LINK_BLOCKS[bi]){
+    LINK_BLOCKS[bi].forEach(function(m){ blockIds[m.id] = 1; });
+  }
+  function pick(list){
+    return list.filter(function(x){ return x.id !== q.id && !blockIds[x.id]; })
+      .sort(function(a, b){
+        var da = (a.year === q.year ? 1 : 0), db = (b.year === q.year ? 1 : 0);
+        if(da !== db) return da - db;
+        return relatedHash(q.id + "|" + a.id) - relatedHash(q.id + "|" + b.id);
+      }).slice(0, 3);
+  }
+  var same = QUESTIONS.filter(function(x){ return x.subject === q.subject && x.theme === q.theme && q.theme !== "その他"; });
+  var out = pick(same);
+  if(out.length < 3){
+    var rest = pick(QUESTIONS.filter(function(x){ return x.subject === q.subject && out.indexOf(x) < 0; }));
+    out = out.concat(rest).slice(0, 3);
+  }
+  return out;
+}
+function relatedHtml(q){
+  var rel = relatedQuestions(q);
+  if(!rel.length) return "";
+  var chips = rel.map(function(r){
+    return '<button type="button" class="related-item" data-related-id="' + escapeHtml(r.id) + '">'
+      + escapeHtml(r.year) + " " + escapeHtml(r.section) + "問" + escapeHtml(String(r.qnum)) + "</button>";
+  }).join("");
+  return '<div class="related"><button type="button" class="related-toggle" aria-expanded="false">関連問題（同じテーマ）▸</button>'
+    + '<div class="related-list" hidden>' + chips + "</div></div>";
+}
+function bindRelated(container, q){
+  if(!container) return;
+  var toggle = container.querySelector(".related-toggle");
+  var list = container.querySelector(".related-list");
+  if(toggle && list){
+    toggle.addEventListener("click", function(){
+      var open = list.hidden;
+      list.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.textContent = "関連問題（同じテーマ）" + (open ? "▾" : "▸");
+    });
+  }
+  container.querySelectorAll(".related-item").forEach(function(btn){
+    btn.addEventListener("click", function(){ openRelatedQuestion(btn.getAttribute("data-related-id")); });
+  });
+}
+function relatedBodyHtml(q){
+  var nums = ["1","2","3","4","5"];
+  var ansIdx = answerIdxs(q);
+  var html = '<div class="qmeta"><span class="tag year">' + escapeHtml(q.year) + '</span><span class="tag">'
+    + escapeHtml(q.subject) + '</span><span class="tag theme">' + escapeHtml(q.section) + " 問" + escapeHtml(String(q.qnum)) + "</span></div>"
+    + '<p class="qtext">' + textToHtml(fmtText(q.q || "")) + "</p>";
+  if(q.images && q.images.length){
+    html += '<div class="qimgs">' + q.images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="問題の画像" decoding="async" />'; }).join("") + "</div>";
+  }
+  (q.choices || []).forEach(function(c, i){
+    html += '<div class="rchoice' + (ansIdx.indexOf(i) >= 0 ? " is-answer" : "") + '">' + nums[i] + "　" + escapeHtml(fmtChoice(c)) + "</div>";
+  });
+  html += '<p class="ans" style="margin-top:12px">正解：' + answerLabel(q) + "</p>"
+    + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + "</p>";
+  if(q.expl_images && q.expl_images.length){
+    html += '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + "</div>";
+  }
+  html += relatedHtml(q);
+  return html;
+}
+function openRelatedQuestion(id){
+  var q = null;
+  for(var i = 0; i < QUESTIONS.length; i++){ if(QUESTIONS[i].id === id){ q = QUESTIONS[i]; break; } }
+  if(!q) return;
+  var modal = document.getElementById("relatedModal");
+  var body = document.getElementById("relatedBody");
+  if(!modal || !body) return;
+  function show(){
+    body.innerHTML = relatedBodyHtml(q);
+    bindRelated(body, q);
+    modal.classList.add("show");
+    var card = modal.querySelector(".related-card");
+    if(card) card.scrollTop = 0;
+  }
+  if(q.__full === false && typeof ktEnsureThen === "function"){
+    body.innerHTML = '<p class="desc">読み込み中…</p>';
+    modal.classList.add("show");
+    ktEnsureThen([parseInt(String(q.id).split("-")[0], 10)], show);
+  } else {
+    show();
+  }
+}
+(function(){
+  var modal = document.getElementById("relatedModal");
+  if(!modal) return;
+  var close = document.getElementById("btnRelatedClose");
+  if(close) close.addEventListener("click", function(){ modal.classList.remove("show"); });
+  modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
+})();
 function evalBtnsHtml(q){
   var e = loadEval()[q.id];
   var cur = e ? e.lv : -1;
@@ -4226,11 +4352,12 @@ function answer(picked){
     + '<p class="ans">正解：'+answerLabel(q)+'</p>'
     + hlBarHtml(q)
     + '<p class="body"><b>解説</b>　'+expBodyHtml(q)+'</p>'
-    + explImgHtml + expImgHtml + evalBtnsHtml(q) + srsNoteHtml(srsInfo);
+    + explImgHtml + expImgHtml + evalBtnsHtml(q) + srsNoteHtml(srsInfo) + relatedHtml(q);
   var memoSlot = document.getElementById("memoSlot");
   if(memoSlot){ memoSlot.innerHTML = memoEditorHtml(); bindMemoEditor(memoSlot, q); }
   bindHighlighting(box, q);
   bindEvalBtns(box, q);
+  bindRelated(box, q);
   document.getElementById("progressBar").style.width = Math.round((session.idx+1)/session.queue.length*100) + "%";
   var skipSlotEl = document.getElementById("skipSlot");
   if(skipSlotEl) skipSlotEl.innerHTML = "";
@@ -4761,11 +4888,12 @@ function restoreAnsweredUI(q){
     + '<p class="ans">正解：' + answerLabel(q) + '</p>'
     + hlBarHtml(q)
     + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + '</p>'
-    + explImgHtml + expImgHtml + evalBtnsHtml(q);
+    + explImgHtml + expImgHtml + evalBtnsHtml(q) + relatedHtml(q);
   var memoSlot = document.getElementById("memoSlot");
   if(memoSlot){ memoSlot.innerHTML = memoEditorHtml(); bindMemoEditor(memoSlot, q); }
   bindHighlighting(box, q);
   bindEvalBtns(box, q);
+  bindRelated(box, q);
   document.getElementById("progressBar").style.width = Math.round((session.idx + 1) / session.queue.length * 100) + "%";
   var skipSlotEl2 = document.getElementById("skipSlot");
   if(skipSlotEl2) skipSlotEl2.innerHTML = "";
