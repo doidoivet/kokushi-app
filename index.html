@@ -3963,7 +3963,7 @@ function startQuizNow(list, label, meta){
   var f = currentFilter();
   var pool = list.slice();
   var suffix = "";
-  if(f !== "all" && pool.length > 1 && !(meta && meta.kind === "srs")){
+  if(f !== "all" && pool.length > 1 && !(meta && (meta.kind === "srs" || meta.kind === "search"))){
     pool = applySeenFilter(pool);
     if(pool.length){
       if(meta && meta.kind === "daily"){
@@ -5493,7 +5493,9 @@ function f3DoSearchNow(){
     return;
   }
   var shown = hits.slice(0, 100);
-  var html = '<p class="f3-count">'+hits.length+'件'+(hits.length > shown.length ? "（100件まで表示）" : "")+'</p><ul class="review-list">';
+  var html = '<p class="f3-count">'+hits.length+'件'+(hits.length > shown.length ? "（100件まで表示）" : "")+'</p>'
+    + (hits.length > 1 ? '<div class="btn-row" style="margin:8px 0 2px"><button type="button" class="btn" id="btnSearchBulk">ヒットした'+hits.length+'問をまとめて解く</button></div>' : '')
+    + '<ul class="review-list">';
   shown.forEach(function(h){
     var q = h.q;
     var stemFull = fmtText(q.q);
@@ -5512,6 +5514,14 @@ function f3DoSearchNow(){
   });
   html += '</ul>';
   box.innerHTML = html;
+  var bulkBtn = box.querySelector("#btnSearchBulk");
+  if(bulkBtn) bulkBtn.addEventListener("click", function(){
+    var ordered = [];
+    groupIntoBlocks(hits.map(function(h){ return h.q; })).forEach(function(b){
+      b.forEach(function(q){ ordered.push(q); });
+    });
+    startQuiz(ordered, "キーワード検索（" + hits.length + "問）", {kind:"search", noShuffle:true});
+  });
   box.querySelectorAll(".review-item").forEach(function(item){
     var qid = item.getAttribute("data-qid");
     var q = QUESTIONS.filter(function(x){ return x.id === qid; })[0];
