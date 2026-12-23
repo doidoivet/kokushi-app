@@ -1952,7 +1952,7 @@ function relatedBodyHtml(q){
     + '<p class="ans" style="margin-top:12px">正解：' + answerLabel(q) + "</p>"
     + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + "</p>";
   if(q.expl_images && q.expl_images.length){
-    html += '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + "</div>";
+    html += '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + "</div>";
   }
   html += "</div>" + relatedHtml(q);
   return html;
@@ -3296,6 +3296,7 @@ function bindHighlighting(container, q){
   });
 }
 
+function dedupExpl(q){var im=q.images||[];return (q.expl_images||[]).filter(function(s){return im.indexOf(s)<0;});}
 function answerPanelHtml(q){
   var imgHtml = "";
   if(q.images && q.images.length){
@@ -3303,7 +3304,7 @@ function answerPanelHtml(q){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
   }
   return '<p class="rans">正解：'+answerLabel(q)+'</p>'
     + hlBarHtml(q)
@@ -4367,7 +4368,7 @@ function answer(picked){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
   }
   box.innerHTML = '<p class="verdict">'+(correct ? "○ 正解です" : "× 不正解")+'</p>'
     + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は'+answerIdxs(q).length+'つとも合って初めて正解です。</p>' : '')
@@ -4903,7 +4904,7 @@ function restoreAnsweredUI(q){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
   }
   box.innerHTML = '<p class="verdict">' + (correct ? "○ 正解です" : "× 不正解") + '</p>'
     + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は' + answerIdxs(q).length + 'つとも合って初めて正解です。</p>' : '')
@@ -6456,7 +6457,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":27,"65":25,"66":34,"67":30,"68":36,"69":34,"70":34,"71":38,"72":35,"73":38,"74":39,"75":38,"76":37,"77":41};
+var KT_DATA_VERSIONS = {"64":27,"65":25,"66":34,"67":30,"68":36,"69":34,"70":34,"71":38,"72":36,"73":38,"74":39,"75":39,"76":38,"77":41};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
