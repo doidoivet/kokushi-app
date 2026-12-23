@@ -346,7 +346,7 @@
   .memo-imgs:empty{margin-top:0}
   @media(max-width:520px){.memo-imgs{grid-template-columns:1fr 1fr}}
   .memo-thumb{position:relative}
-  .memo-thumb img{width:100%;height:100%;object-fit:cover;aspect-ratio:4/3;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .memo-thumb img{width:100%;height:100%;object-fit:cover;aspect-ratio:4/3;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:zoom-in}
   .memo-del{position:absolute;top:6px;right:6px;width:28px;height:28px;min-height:28px;border-radius:50%;border:1px solid var(--line);background:rgba(255,254,249,.95);color:var(--ng);font-weight:800;font-size:15px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
   .memo-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
   .memo-add{min-height:40px;padding:7px 14px;font-size:13.5px;border-radius:10px;cursor:pointer}
@@ -893,10 +893,10 @@ if(window.MutationObserver && document.body){
 }
 ktApplyWatermarks();
 
-/* 画像タップ拡大: 問題・解説画像をタップすると全画面で2倍幅表示、再タップで等倍/閉じる */
+/* 画像タップ拡大: 問題・解説画像とメモ写真をタップすると全画面で2倍幅表示、再タップで等倍/閉じる（メモ写真は切り取り前の全体を表示） */
 document.addEventListener("click", function(e){
   var t = e.target;
-  if(t && t.classList && t.classList.contains("qimg")){
+  if(t && t.classList && (t.classList.contains("qimg") || (t.tagName === "IMG" && t.closest && t.closest(".memo-thumb")))){
     var ov = document.createElement("div"); ov.className = "img-zoom";
     var im = document.createElement("img"); im.src = t.src; im.alt = t.alt || "";
     ov.appendChild(im); document.body.appendChild(ov);
