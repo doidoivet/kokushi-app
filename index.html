@@ -74,8 +74,22 @@
   .materials-list a{text-decoration:none;color:inherit}
   .top-btns{display:flex;gap:8px;align-items:center}
   .freenote-card{background:var(--card);border-radius:16px;padding:18px;max-width:560px;width:100%;box-shadow:var(--shadow);margin-top:4vh;max-height:88vh;overflow:auto}
-  .freenote-text{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:220px}
+  .freenote-text{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:110px}
   .freenote-text:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
+  .freenote-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+  .freenote-field{font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:5px 10px}
+  .freenote-chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+  .freenote-chip{font:inherit;font-size:12.5px;font-weight:700;color:var(--ink-2);background:var(--card);border:1.5px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer}
+  .freenote-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .freenote-list{display:flex;flex-direction:column;gap:8px}
+  .freenote-item{text-align:left;font:inherit;width:100%;background:var(--card-2);border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--ink)}
+  .freenote-item.on{border-color:var(--accent)}
+  .freenote-item .fi-head{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+  .freenote-item .fi-field{font-size:11.5px;font-weight:800;color:var(--accent-dark);background:var(--accent-soft);border:1px solid #CBE0D6;border-radius:999px;padding:1px 9px}
+  .freenote-item .fi-date{font-size:11.5px;color:var(--ink-3)}
+  .freenote-item .fi-body{font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .freenote-empty{font-size:13px;color:var(--ink-3);padding:6px 2px}
+  .freenote-del{font:inherit;font-size:12.5px;font-weight:700;color:var(--ng);background:none;border:none;cursor:pointer;padding:4px 2px}
     .boot-warn{background:var(--amber-soft);border:1.5px solid #E3B64F;border-radius:14px;padding:14px 16px;margin:0 0 16px}
   .boot-warn-title{margin:0 0 4px;font-weight:800;font-size:16px;color:#7A5A12}
   .boot-warn-body{margin:0;font-size:14px;color:#7A5A12;line-height:1.6}
@@ -798,10 +812,18 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
 <div class="materials-modal" id="freeNoteModal" role="dialog" aria-label="ノート">
   <div class="freenote-card">
     <div class="materials-head"><span class="materials-title">ノート</span><span class="memo-status" id="freeNoteStatus"></span><button type="button" class="materials-close" id="btnFreeNoteClose" aria-label="閉じる">×</button></div>
-    <textarea class="freenote-text" id="freeNoteText" maxlength="20000" rows="10" placeholder="自由に書き込めます"></textarea>
+    <textarea class="freenote-text" id="freeNoteText" maxlength="20000" rows="4" placeholder="そのまま書けます。分野は内容から自動で付けます"></textarea>
     <div class="memo-imgs" id="freeNoteImgs"></div>
-    <div class="memo-actions"><label class="btn secondary memo-add">画像を追加<input type="file" id="freeNoteFile" accept="image/*" multiple hidden /></label><span class="memo-count" id="freeNoteCount"></span></div>
-    <p class="memo-note">画像は最大12枚まで。コピーした画像をテキスト欄に貼り付けても追加できます。自動で保存され、コピーIDの引き継ぎ・同期でも一緒に移ります。</p>
+    <div class="freenote-meta">
+      <label class="btn secondary memo-add">画像を追加<input type="file" id="freeNoteFile" accept="image/*" multiple hidden /></label>
+      <select class="freenote-field" id="freeNoteField" aria-label="分野"></select>
+      <button type="button" class="btn secondary memo-add" id="btnFreeNoteNew">＋新しいメモ</button>
+      <button type="button" class="freenote-del" id="btnFreeNoteDelete" hidden>このメモを削除</button>
+      <span class="memo-count" id="freeNoteCount"></span>
+    </div>
+    <p class="memo-note">自動で保存されます。画像は1メモ最大12枚まで（貼り付けでも追加できます）。分野は自動判定で、上の選択で後から変えられます。コピーIDの引き継ぎ・同期でも一緒に移ります。</p>
+    <div class="freenote-chips" id="freeNoteChips"></div>
+    <div class="freenote-list" id="freeNoteList"></div>
   </div>
 </div>
 
@@ -3747,22 +3769,87 @@ function initMaterials(){
   modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
 }
 
-/* ================= 自由ノート（ホームの「ノート」ボタン。kt_freenote に保存し同期対象） ================= */
+/* ================= 自由ノート（ホームの「ノート」ボタン。kt_freenote に保存し同期対象。
+   開いたらすぐ書けて、分野は内容からキーワード判定で自動タグ付けする） ================= */
 var FREENOTE_MAX_TEXT = 20000;
 var FREENOTE_MAX_IMGS = 12;
+var FREENOTE_FIELDS = ["内科学","外科学","公衆衛生学","微生物学","病理学","薬理毒性学","生理学","寄生虫学","解剖組織","法規倫理","臨床繁殖学","動物衛生学","魚病学","感染症学","放射線","実験動物学","生化学","家禽疾病学","統計学","その他"];
+/* 分野判定用キーワード（分野名そのものも判定に使う）。当たった語の長さで重み付けする */
+var FREENOTE_KEYWORDS = {
+  "内科学": ["嘔吐","下痢","発熱","食欲不振","元気消失","脱水","貧血","黄疸","腹水","胸水","浮腫","呼吸困難","咳嗽","くしゃみ","鼻汁","血尿","多飲多尿","痙攣","発作","麻痺","失調","昏睡","ショック","心雑音","不整脈","心不全","腎不全","肝不全","膵炎","腸炎","胃炎","肺炎","気管支炎","膀胱炎","尿石","糖尿病","甲状腺","副腎","クッシング","アジソン","てんかん","椎間板ヘルニア","巨大食道","門脈シャント","蛋白漏出","免疫介在性","溶血性貧血","血小板減少","DIC","播種性血管内凝固","輸血","輸液","点滴","血液検査","生化学検査","尿検査","糞便検査","聴診","触診","打診","稟告","鑑別診断","予後","治療方針","内科"],
+  "外科学": ["手術","術式","麻酔","全身麻酔","吸入麻酔","注射麻酔","鎮静","鎮痛","切開","縫合","結紮","止血","開腹","開胸","去勢","避妊手術","卵巣子宮摘出","骨折","脱臼","靱帯","前十字靱帯","膝蓋骨","TPLO","整復","固定法","創傷","熱傷","腫瘍摘出","マージン","生検","FNA","細胞診","ドレーン","術後","術前","外科","縫合糸","プレート","スクリュー","ピン固定","創外固定","ヘルニア","捻転","拡張捻転","異物摘出","腸切除","吻合","膀胱切開","会陰尿道瘻","眼科手術","白内障手術","チェリーアイ","瞬膜","角膜潰瘍","緑内障","網膜剥離","歯石除去","抜歯","歯周病","口腔外科","整形外科","神経外科","椎弓切除","片側椎弓","減圧術"],
+  "公衆衛生学": ["食中毒","食品衛生","と畜","と畜場","食肉検査","乳肉卵","HACCP","公衆衛生","人獣共通感染症","ズーノーシス","狂犬病予防","環境衛生","水質","大気汚染","廃棄物","消毒","滅菌","衛生管理","疫学調査","サーベイランス","検疫","輸入検疫","食品添加物","残留農薬","抗菌性物質残留","ポジティブリスト","BSE検査","牛海綿状脳症","と殺","解体","枝肉","内臓検査","公衆衛生行政","保健所","感染症法","届出","発生動向"],
+  "微生物学": ["細菌","ウイルス","真菌","グラム陽性","グラム陰性","球菌","桿菌","芽胞","莢膜","鞭毛","線毛","プラスミド","形質転換","形質導入","接合","変異","増殖曲線","培養","培地","寒天培地","血液寒天","マッコンキー","コロニー","同定","PCR","遺伝子増幅","ELISA","抗体価","抗原","免疫学","補体","サイトカイン","インターフェロン","ワクチン","生ワクチン","不活化ワクチン","トキソイド","エンドトキシン","外毒素","内毒素","病原性","毒力","感染経路","水平感染","垂直感染","潜伏期","保菌","キャリア","マイコプラズマ","クラミジア","リケッチア","スピロヘータ","放線菌","酵母","カンジダ","アスペルギルス","皮膚糸状菌","プリオン","レトロウイルス","コロナウイルス","パルボウイルス","ヘルペスウイルス","アデノウイルス","インフルエンザウイルス","大腸菌","サルモネラ","カンピロバクター","黄色ブドウ球菌","連鎖球菌","緑膿菌","クロストリジウム","ボツリヌス","破傷風菌","炭疽菌","結核菌","ブルセラ","レプトスピラ","パスツレラ","マンヘミア","アクチノバチルス","微生物"],
+  "病理学": ["病理","組織像","病理組織","HE染色","免疫染色","免疫組織化学","壊死","アポトーシス","変性","萎縮","肥大","過形成","化生","異形成","腫瘍","良性腫瘍","悪性腫瘍","癌腫","肉腫","腺癌","扁平上皮癌","リンパ腫","肥満細胞腫","血管肉腫","骨肉腫","メラノーマ","転移","浸潤","炎症","急性炎症","慢性炎症","肉芽腫","肉芽組織","線維化","うっ血","充血","出血","血栓","塞栓","梗塞","浮腫の機序","滲出液","漏出液","剖検","死後変化","死斑","死後硬直","自己融解","先天異常","奇形","遺伝性疾患","代謝障害","アミロイド","石灰化","色素沈着","黄疸の機序","病変","肉眼所見","割面","組織標本","細胞診所見","核異型","分裂像"],
+  "薬理毒性学": ["薬理","薬剤","投与量","用量","用法","半減期","血中濃度","クリアランス","分布容積","生物学的利用率","バイオアベイラビリティ","受容体","アゴニスト","アンタゴニスト","拮抗薬","作用機序","副作用","有害事象","中毒","毒性","解毒","拮抗","抗菌薬","抗生物質","ペニシリン","セフェム","フルオロキノロン","エンロフロキサシン","アミノグリコシド","テトラサイクリン","マクロライド","サルファ剤","抗真菌薬","抗ウイルス薬","駆虫薬","抗寄生虫薬","イベルメクチン","プラジクアンテル","NSAIDs","ステロイド","副腎皮質ホルモン","プレドニゾロン","デキサメタゾン","鎮痛薬","オピオイド","モルヒネ","局所麻酔薬","リドカイン","プロポフォール","ケタミン","イソフルラン","セボフルラン","抗てんかん薬","フェノバルビタール","利尿薬","フロセミド","強心薬","ピモベンダン","ACE阻害薬","抗不整脈薬","気管支拡張薬","制吐薬","下剤","整腸剤","化学療法","抗腫瘍薬","ドキソルビシン","ビンクリスチン","シクロホスファミド","休薬期間","耐性菌","薬剤耐性","MIC","最小発育阻止濃度","殺菌","静菌","農薬中毒","有機リン","重金属中毒","鉛中毒","チョコレート中毒","キシリトール","ユリ中毒","エチレングリコール"],
+  "生理学": ["生理","恒常性","ホメオスタシス","フィードバック","神経伝達","活動電位","静止膜電位","シナプス","自律神経","交感神経","副交感神経","アセチルコリン","ノルアドレナリン","ホルモン","内分泌","下垂体","甲状腺ホルモン","インスリン","グルカゴン","コルチゾール","アルドステロン","バソプレシン","オキシトシン","プロラクチン","心拍出量","血圧調節","圧受容器","心電図","心周期","呼吸調節","換気","ガス交換","酸塩基平衡","アシドーシス","アルカローシス","腎機能","糸球体濾過","再吸収","濃縮尿","消化吸収","胃酸分泌","膵液","胆汁","蠕動運動","反芻","第一胃","ルーメン","発酵","揮発性脂肪酸","体温調節","発汗","パンティング","筋収縮","アクチン","ミオシン","骨格筋","平滑筋","心筋","反射弓","感覚受容器","視覚","聴覚","平衡感覚","嗅覚","味覚","血液凝固","凝固因子","血小板凝集","線溶","赤血球","ヘモグロビン","酸素解離曲線"],
+  "寄生虫学": ["寄生虫","線虫","条虫","吸虫","原虫","回虫","鉤虫","鞭虫","糞線虫","フィラリア","犬糸状虫","心臓糸状虫","条虫症","瓜実条虫","エキノコックス","包虫","肝蛭","肺吸虫","住血吸虫","コクシジウム","クリプトスポリジウム","ジアルジア","トリコモナス","バベシア","タイレリア","トキソプラズマ","ネオスポラ","サルコシスティス","マラリア","トリパノソーマ","リーシュマニア","ダニ","マダニ","ヒゼンダニ","ニキビダニ","疥癬","ノミ","シラミ","ハエ","蚊","中間宿主","終宿主","生活環","虫卵","幼虫","オーシスト","シスト","駆虫","糞便浮遊法","ベールマン法","寄生虫学"],
+  "解剖組織": ["解剖","骨格","骨","関節","筋肉","筋","腱","靭帯","頭蓋骨","脊椎","肋骨","胸骨","肩甲骨","上腕骨","橈骨","尺骨","大腿骨","脛骨","腓骨","骨盤","神経支配","脳神経","脊髄神経","腕神経叢","腰仙神経叢","動脈","静脈","リンパ管","リンパ節","心臓の構造","肺葉","肝葉","腎臓の構造","ネフロン","糸球体","尿細管","消化管","食道","胃の構造","小腸","大腸","盲腸","結腸","直腸","膵臓の構造","脾臓","胸腺","扁桃","組織学","上皮組織","結合組織","軟骨","骨組織","神経組織","筋組織","細胞小器官","ミトコンドリア","小胞体","ゴルジ体","発生学","胚","胎盤","体腔","腹膜","胸膜","心膜","横隔膜","眼球","角膜","水晶体","網膜","内耳","中耳","外耳","皮膚の構造","毛包","汗腺","皮脂腺","乳腺","精巣","卵巣の構造","子宮の構造","解剖学","組織学総論","種差"],
+  "法規倫理": ["法規","獣医師法","獣医療法","家畜伝染病予防法","狂犬病予防法","動物愛護管理法","動物愛護","飼養保管基準","マイクロチップ","登録","免許","国家試験","獣医事","診療施設","開設届","管理獣医師","応召義務","診療録","カルテ保存","処方箋","要指示医薬品","麻薬","向精神薬","劇薬","毒薬","倫理","インフォームドコンセント","安楽死","殺処分","虐待","ネグレクト","多頭飼育","特定動物","危険動物","外来生物法","鳥獣保護","狩猟","鳥獣捕獲","野生動物保護","ワシントン条約","実験動物の福祉","3R","代替法","飼育管理","動物取扱業","第一種動物取扱業","第二種動物取扱業","ペットショップ","ブリーダー規制","罰則","罰金","懲役","行政処分","業務停止","免許取消"],
+  "臨床繁殖学": ["繁殖","発情","発情周期","排卵","黄体","プロジェステロン","エストロゲン","人工授精","受精卵移植","胚移植","妊娠診断","妊娠","分娩","難産","帝王切開","胎子","胎盤停滞","子宮内膜炎","子宮蓄膿症","卵巣嚢腫","卵胞嚢腫","黄体嚢腫","無発情","不妊","精液","精子","精液検査","種雄","交配","交尾","偽妊娠","乳熱","低カルシウム血症","ケトーシス","第四胃変位","産褥","子宮脱","膣脱","流産","死産","新生子","初乳","移行抗体","受動免疫","繁殖障害","リピートブリーダー","受胎率","分娩間隔","空胎期間","繁殖成績","同期化","発情同期化","GnRH","PGF2α","プロスタグランジン","hCG","PMSG","繁殖学","産科","婦人科","乳房炎","乳汁","搾乳","乾乳"],
+  "動物衛生学": ["家畜衛生","飼養管理","畜舎","換気","暑熱ストレス","寒冷ストレス","飼料","給餌","栄養管理","飼料設計","粗飼料","濃厚飼料","サイレージ","乾草","放牧","舎飼","群管理","ハードヘルス","牛群検定","乳量","増体","飼料効率","飼料要求率","衛生管理区域","防疫","消毒槽","踏込消毒","オールインオールアウト","導入家畜","隔離飼育","ワクチンプログラム","駆虫プログラム","削蹄","蹄病","趾間腐爛","蹄葉炎","起立不能","ダウナー","熱射病","飼料中毒","硝酸塩中毒","尿石症予防","バイパス","ルーメンアシドーシス","第一胃食滞","鼓脹症","飼養衛生管理基準","農場HACCP","JGAP","家畜防疫員","発生農場","殺処分補償","移動制限","搬出制限","動物衛生"],
+  "魚病学": ["魚病","養殖","養殖魚","水産","淡水魚","海水魚","コイ","金魚","錦鯉","アユ","マス","サケ","ブリ","マダイ","ヒラメ","ウナギ","エラ","鰓","鰭","鱗","浮き袋","鰾","魚類","水槽","水質管理","溶存酸素","アンモニア中毒","亜硝酸","白点病","イカリムシ","チョウ","カラムナリス","エロモナス","ビブリオ","連鎖球菌症","イリドウイルス","コイヘルペス","KHV","伝染性造血器壊死症","IHN","ウイルス性出血性敗血症","VHS","水カビ病","ミズカビ","寄生虫性疾病（魚）","魚病学","観賞魚","熱帯魚","水生生物"],
+  "感染症学": ["感染症","伝染病","家畜伝染病","法定伝染病","届出伝染病","監視伝染病","口蹄疫","豚熱","CSF","アフリカ豚熱","ASF","高病原性鳥インフルエンザ","鳥インフルエンザ","ニューカッスル病","牛疫","牛肺疫","ブルセラ病","結核病","ヨーネ病","炭疽","気腫疽","悪性水腫","破傷風","ボツリヌス症","サルモネラ症","大腸菌症","パスツレラ症","マンヘミア症","アクチノバチルス症","マイコプラズマ肺炎","豚流行性下痢","PED","伝染性胃腸炎","TGE","オーエスキー病","豚繁殖・呼吸障害症候群","PRRS","豚サーコウイルス","馬インフルエンザ","馬伝染性貧血","馬鼻肺炎","犬ジステンパー","犬パルボウイルス感染症","猫汎白血球減少症","猫ウイルス性鼻気管炎","猫カリシウイルス","猫白血病ウイルス","FeLV","猫免疫不全ウイルス","FIV","猫伝染性腹膜炎","FIP","狂犬病","レプトスピラ症","ライム病","重症熱性血小板減少症候群","SFTS","防疫措置","ワクチン接種","予防接種","感染症学","診断法","血清診断","遺伝子診断","病原体分離"],
+  "放射線": ["放射線","X線","レントゲン","CT","MRI","超音波検査","エコー検査","エコー像","放射線防護","被曝","被ばく","線量","グレイ","シーベルト","ベクレル","放射性同位元素","ラジオアイソトープ","核医学","シンチグラフィ","放射線治療","放射線療法","造影剤","造影検査","バリウム","ヨード造影剤","画像診断","読影","陰影","透過像","骨陰影","軟部組織陰影","ガス像","造影増強","T1強調","T2強調","FLAIR","信号強度","ドプラ","カラードプラ","プローブ","探触子","放射線学","放射線障害","急性放射線症","晩発影響","確率的影響","確定的影響","しきい線量","遮蔽","鉛エプロン","個人線量計","フィルムバッジ"],
+  "実験動物学": ["実験動物","マウス","ラット","モルモット","ハムスター","ウサギ","フェレット","スナネズミ","系統","近交系","クローズドコロニー","SPF","無菌動物","ノトバイオート","コンベンショナル","飼育環境","温度湿度管理","明暗周期","ケージ","床敷","給水瓶","実験動物学","動物実験","実験計画","倫理審査","人道的エンドポイント","苦痛軽減","麻酔法（実験動物）","安楽死法","採血法","投与法","経口投与","腹腔内投与","尾静脈","遺伝子改変","ノックアウト","トランスジェニック","疾患モデル","モデル動物","微生物モニタリング","健康モニタリング","検疫（実験動物）","搬入","順化"],
+  "生化学": ["生化学","代謝","解糖系","クエン酸回路","TCA回路","電子伝達系","酸化的リン酸化","ATP","糖新生","グリコーゲン","脂肪酸合成","β酸化","コレステロール合成","ケトン体","尿素回路","アミノ酸代謝","タンパク質合成","翻訳","転写","DNA複製","RNA","遺伝暗号","コドン","酵素","基質","補酵素","ビタミン","ミネラル","電解質","浸透圧","pH調節","緩衝系","血糖値調節","脂質代謝","リポタンパク","アルブミン","グロブリン","酵素活性","アイソザイム","LDH","AST","ALT","ALP","GGT","CK","クレアチニン","尿素窒素","BUN","ビリルビン","総蛋白","アルブミン値","カルシウム代謝","リン代謝","マグネシウム","カリウム","ナトリウム","クロール","重炭酸","血液ガス","代謝性アシドーシス","呼吸性アシドーシス"],
+  "家禽疾病学": ["家禽","鶏","ニワトリ","採卵鶏","ブロイラー","種鶏","ヒヨコ","雛","孵化","孵卵","産卵","卵殻","卵黄","卵白","気嚢","気嚢炎","マレック病","伝染性ファブリキウス嚢病","ガンボロ病","IBD","伝染性気管支炎","IB","伝染性喉頭気管炎","ILT","鶏痘","鶏脳脊髄炎","産卵低下症候群","EDS","鶏白血病","細網内皮症","鶏貧血ウイルス","マイコプラズマ・ガリセプチカム","MG","マイコプラズマ・シノビエ","MS","伝染性コリーザ","鶏大腸菌症","鶏サルモネラ症","ひな白痢","鶏チフス","コクシジウム症（鶏）","壊死性腸炎","クロストリジウム・パーフリンジェンス","アスペルギルス症（鶏）","家禽疾病","養鶏","鶏舎","換羽","強制換羽","デビーク","断嘴","ワクチネーション（鶏）","飲水投与","スプレーワクチン"],
+  "統計学": ["統計","疫学","有病率","発生率","罹患率","死亡率","致死率","感度","特異度","陽性的中率","陰性的中率","予測値","尤度比","オッズ比","相対危険度","リスク比","寄与危険度","信頼区間","有意差","有意水準","p値","帰無仮説","対立仮説","検定","t検定","カイ二乗検定","χ2検定","分散分析","ANOVA","回帰分析","相関","相関係数","標準偏差","標準誤差","平均値","中央値","最頻値","正規分布","二項分布","ポアソン分布","標本","母集団","無作為抽出","ランダム化","盲検化","二重盲検","症例対照研究","コホート研究","横断研究","前向き研究","後ろ向き研究","バイアス","交絡","交絡因子","スクリーニング検査","カットオフ値","ROC曲線","統計学","疫学指標","標本数","サンプルサイズ","検出力"]
+};
+function freenoteClassify(text){
+  var t = String(text || "");
+  if(!t.trim()) return null;
+  var best = null, bestScore = 0, second = 0;
+  FREENOTE_FIELDS.forEach(function(f){
+    if(f === "その他") return;
+    var score = 0;
+    var words = (FREENOTE_KEYWORDS[f] || []).concat([f]);
+    words.forEach(function(w){
+      if(w && t.indexOf(w) >= 0) score += Math.min(w.length, 8);
+    });
+    if(score > bestScore){ second = bestScore; bestScore = score; best = f; }
+    else if(score > second){ second = score; }
+  });
+  if(!best || bestScore < 3) return null;
+  return best;
+}
+function freenoteNewId(){ return "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function loadFreeNote(){
   try{
     var n = JSON.parse(lsGet("kt_freenote") || "null");
-    if(n && typeof n === "object") return { text: n.text || "", images: (n.images || []).slice(0, FREENOTE_MAX_IMGS) };
+    if(n && typeof n === "object"){
+      if(Array.isArray(n.entries)){
+        return {
+          entries: n.entries.filter(function(e){ return e && e.id; }).map(function(e){
+            return { id: e.id, text: e.text || "", images: (e.images || []).slice(0, FREENOTE_MAX_IMGS),
+                     field: FREENOTE_FIELDS.indexOf(e.field) >= 0 ? e.field : "その他",
+                     fieldAuto: e.fieldAuto !== false, updatedAt: e.updatedAt || "" };
+          }),
+          deleted: Array.isArray(n.deleted) ? n.deleted.filter(function(d){ return d && d.id; }) : []
+        };
+      }
+      if(n.text || (n.images && n.images.length)){
+        /* 旧形式（単一ノート）を1エントリに変換 */
+        return { entries: [{ id: freenoteNewId(), text: n.text || "", images: (n.images || []).slice(0, FREENOTE_MAX_IMGS),
+                             field: freenoteClassify(n.text) || "その他", fieldAuto: true, updatedAt: n.updatedAt || "" }],
+                 deleted: [] };
+      }
+    }
   }catch(e){}
-  return { text: "", images: [] };
+  return { entries: [], deleted: [] };
 }
-function saveFreeNote(note){
-  var text = (note.text || "").slice(0, FREENOTE_MAX_TEXT);
-  var images = (note.images || []).slice(0, FREENOTE_MAX_IMGS);
+function saveFreeNote(data){
+  var entries = (data.entries || []).filter(function(e){ return e.text || (e.images && e.images.length); })
+    .map(function(e){
+      return { id: e.id, text: (e.text || "").slice(0, FREENOTE_MAX_TEXT),
+               images: (e.images || []).slice(0, FREENOTE_MAX_IMGS),
+               field: FREENOTE_FIELDS.indexOf(e.field) >= 0 ? e.field : "その他",
+               fieldAuto: e.fieldAuto !== false, updatedAt: e.updatedAt || new Date().toISOString() };
+    });
+  var deleted = (data.deleted || []).slice(-100);
   try{
-    if(!text && !images.length) localStorage.removeItem("kt_freenote");
-    else localStorage.setItem("kt_freenote", JSON.stringify({ text: text, images: images, updatedAt: new Date().toISOString() }));
+    if(!entries.length && !deleted.length) localStorage.removeItem("kt_freenote");
+    else localStorage.setItem("kt_freenote", JSON.stringify({ entries: entries, deleted: deleted, updatedAt: new Date().toISOString() }));
     return true;
   }catch(e){ return false; }
 }
@@ -3774,45 +3861,133 @@ function initFreeNote(){
   var status = document.getElementById("freeNoteStatus");
   var count = document.getElementById("freeNoteCount");
   var fileInput = document.getElementById("freeNoteFile");
-  if(!btn || !modal || !ta || !grid) return;
-  var note = loadFreeNote();
+  var fieldSel = document.getElementById("freeNoteField");
+  var chipsBox = document.getElementById("freeNoteChips");
+  var listBox = document.getElementById("freeNoteList");
+  var newBtn = document.getElementById("btnFreeNoteNew");
+  var delBtn = document.getElementById("btnFreeNoteDelete");
+  if(!btn || !modal || !ta || !grid || !fieldSel || !chipsBox || !listBox) return;
+  FREENOTE_FIELDS.forEach(function(f){
+    var o = document.createElement("option"); o.value = f; o.textContent = f; fieldSel.appendChild(o);
+  });
+  var data = loadFreeNote();
+  var cur = null; /* 編集中エントリ（null=新規の下書き） */
+  var filter = "すべて";
   var timer = null;
   function persist(){
-    var ok = saveFreeNote(note);
+    var ok = saveFreeNote(data);
     if(status) status.textContent = ok ? "保存しました" : "保存できませんでした（端末の容量不足の可能性があります）";
   }
+  function ensureCur(){
+    if(!cur){
+      cur = { id: freenoteNewId(), text: "", images: [], field: "その他", fieldAuto: true, updatedAt: new Date().toISOString() };
+      data.entries.unshift(cur);
+    }
+    return cur;
+  }
+  function touch(){
+    if(cur) cur.updatedAt = new Date().toISOString();
+  }
+  function autoField(){
+    if(!cur || !cur.fieldAuto) return;
+    cur.field = freenoteClassify(cur.text) || "その他";
+    fieldSel.value = cur.field;
+  }
   function renderImgs(){
-    grid.innerHTML = note.images.map(function(src, i){
+    var imgs = cur ? cur.images : [];
+    grid.innerHTML = imgs.map(function(src, i){
       return '<div class="memo-thumb"><img src="' + src + '" alt="ノートの画像" /><button type="button" class="memo-del" data-del="' + i + '" aria-label="画像を削除">×</button></div>';
     }).join("");
-    if(count) count.textContent = "画像 " + note.images.length + " / " + FREENOTE_MAX_IMGS + " 枚";
+    if(count) count.textContent = imgs.length ? "画像 " + imgs.length + " / " + FREENOTE_MAX_IMGS + " 枚" : "";
     grid.querySelectorAll("[data-del]").forEach(function(b){
       b.addEventListener("click", function(){
-        note.images.splice(parseInt(b.getAttribute("data-del"), 10), 1);
-        persist(); renderImgs();
+        if(!cur) return;
+        cur.images.splice(parseInt(b.getAttribute("data-del"), 10), 1);
+        touch(); persist(); renderImgs(); renderList();
       });
     });
+  }
+  function renderChips(){
+    var counts = {};
+    data.entries.forEach(function(e){ if(e.text || e.images.length) counts[e.field] = (counts[e.field] || 0) + 1; });
+    var fields = FREENOTE_FIELDS.filter(function(f){ return counts[f]; });
+    if(filter !== "すべて" && !counts[filter]) filter = "すべて";
+    var html = '<button type="button" class="freenote-chip' + (filter === "すべて" ? " on" : "") + '" data-f="すべて">すべて</button>';
+    fields.forEach(function(f){
+      html += '<button type="button" class="freenote-chip' + (filter === f ? " on" : "") + '" data-f="' + f + '">' + f + " " + counts[f] + "</button>";
+    });
+    chipsBox.innerHTML = html;
+    chipsBox.querySelectorAll("[data-f]").forEach(function(c){
+      c.addEventListener("click", function(){ filter = c.getAttribute("data-f"); renderChips(); renderList(); });
+    });
+  }
+  function renderList(){
+    var items = data.entries.filter(function(e){
+      return (e.text || e.images.length) && (filter === "すべて" || e.field === filter);
+    }).slice().sort(function(a, b){ return String(b.updatedAt).localeCompare(String(a.updatedAt)); });
+    if(!items.length){
+      listBox.innerHTML = '<p class="freenote-empty">まだメモがありません。上の欄にそのまま書けます。</p>';
+      return;
+    }
+    listBox.innerHTML = items.map(function(e){
+      var d = e.updatedAt ? new Date(e.updatedAt) : null;
+      var ds = d && !isNaN(d) ? (d.getMonth() + 1) + "/" + d.getDate() + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) : "";
+      var body = e.text ? escapeHtml(e.text) : "（画像のみ）";
+      var imgNote = e.images.length ? " 画像" + e.images.length + "枚" : "";
+      return '<button type="button" class="freenote-item' + (cur && cur.id === e.id ? " on" : "") + '" data-id="' + e.id + '">'
+        + '<span class="fi-head"><span class="fi-field">' + escapeHtml(e.field) + '</span><span class="fi-date">' + ds + imgNote + "</span></span>"
+        + '<span class="fi-body">' + body + "</span></button>";
+    }).join("");
+    listBox.querySelectorAll("[data-id]").forEach(function(el){
+      el.addEventListener("click", function(){
+        var id = el.getAttribute("data-id");
+        var found = null;
+        data.entries.forEach(function(e){ if(e.id === id) found = e; });
+        if(found) loadEntry(found);
+      });
+    });
+  }
+  function loadEntry(e){
+    cur = e;
+    ta.value = e.text;
+    fieldSel.value = e.field;
+    if(delBtn) delBtn.hidden = false;
+    renderImgs(); renderList();
+    ta.focus();
+  }
+  function newEntry(){
+    cur = null;
+    ta.value = "";
+    fieldSel.value = "その他";
+    if(delBtn) delBtn.hidden = true;
+    if(status) status.textContent = "";
+    renderImgs(); renderList();
+    ta.focus();
   }
   function addFiles(files){
     var imgs = Array.prototype.filter.call(files || [], function(f){ return f && f.type && f.type.indexOf("image/") === 0; });
     if(!imgs.length) return;
-    var room = FREENOTE_MAX_IMGS - note.images.length;
+    var e = ensureCur();
+    var room = FREENOTE_MAX_IMGS - e.images.length;
     if(room <= 0){ if(status) status.textContent = "画像は最大" + FREENOTE_MAX_IMGS + "枚までです"; return; }
+    if(delBtn) delBtn.hidden = false;
     imgs.slice(0, room).forEach(function(f){
       memoImageFromFile(f, function(url){
-        if(url && note.images.length < FREENOTE_MAX_IMGS){ note.images.push(url); persist(); renderImgs(); }
+        if(url && e.images.length < FREENOTE_MAX_IMGS){ e.images.push(url); touch(); persist(); renderImgs(); renderChips(); renderList(); }
       });
     });
   }
   function open(){
-    note = loadFreeNote();
-    ta.value = note.text;
-    if(status) status.textContent = "";
-    renderImgs();
+    data = loadFreeNote();
+    filter = "すべて";
+    newEntry();
+    renderChips();
     modal.classList.add("show");
+    setTimeout(function(){ ta.focus(); }, 50);
   }
   function close(){
-    if(timer){ clearTimeout(timer); timer = null; persist(); }
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(cur && (cur.text || cur.images.length)){ autoField(); persist(); }
     modal.classList.remove("show");
   }
   btn.addEventListener("click", open);
@@ -3820,14 +3995,37 @@ function initFreeNote(){
   if(closeBtn) closeBtn.addEventListener("click", close);
   modal.addEventListener("click", function(e){ if(e.target === modal) close(); });
   ta.addEventListener("input", function(){
-    note.text = ta.value;
+    var e = ensureCur();
+    e.text = ta.value;
+    touch();
+    autoField();
+    if(delBtn) delBtn.hidden = false;
     if(timer) clearTimeout(timer);
-    timer = setTimeout(persist, 400);
+    timer = setTimeout(function(){ persist(); renderChips(); renderList(); }, 400);
   });
   ta.addEventListener("paste", function(e){
     if(e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files);
   });
+  fieldSel.addEventListener("change", function(){
+    var e = ensureCur();
+    e.field = fieldSel.value;
+    e.fieldAuto = false;
+    touch(); persist(); renderChips(); renderList();
+  });
   if(fileInput) fileInput.addEventListener("change", function(){ addFiles(fileInput.files); fileInput.value = ""; });
+  if(newBtn) newBtn.addEventListener("click", function(){
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(cur && (cur.text || cur.images.length)){ autoField(); persist(); }
+    renderChips();
+    newEntry();
+  });
+  if(delBtn) delBtn.addEventListener("click", function(){
+    if(!cur) return;
+    data.entries = data.entries.filter(function(e){ return e.id !== cur.id; });
+    data.deleted.push({ id: cur.id, at: new Date().toISOString() });
+    persist(); renderChips();
+    newEntry();
+  });
 }
 
 function initStudy(){
@@ -6234,11 +6432,30 @@ function syncMergeSnapshots(localSnap, remoteSnap, opts){
     });
     out["kt_sync_merged"] = JSON.stringify(marr.slice(-50));
   }
-  /* 自由ノート：updatedAt の新しい方を採用 */
+  /* 自由ノート：エントリ単位で updatedAt の新しい方を採用し、削除記録も尊重する */
   if(has(localSnap, "kt_freenote") || has(remoteSnap, "kt_freenote")){
-    var Ln = syncParseObj(localSnap["kt_freenote"]), Rn = syncParseObj(remoteSnap["kt_freenote"]);
-    var ltN = Date.parse(Ln.updatedAt || "") || 0, rtN = Date.parse(Rn.updatedAt || "") || 0;
-    out["kt_freenote"] = rtN >= ltN && has(remoteSnap, "kt_freenote") ? remoteSnap["kt_freenote"] : localSnap["kt_freenote"];
+    var parseNote = function(s){
+      var n = syncParseObj(s);
+      if(Array.isArray(n.entries)) return n;
+      if(n.text || (n.images && n.images.length))
+        return { entries: [{ id: "legacy", text: n.text || "", images: n.images || [], field: "その他", fieldAuto: true, updatedAt: n.updatedAt || "" }], deleted: [] };
+      return { entries: [], deleted: [] };
+    };
+    var Ln = parseNote(localSnap["kt_freenote"]), Rn = parseNote(remoteSnap["kt_freenote"]);
+    var delMap = {};
+    [].concat(Ln.deleted || [], Rn.deleted || []).forEach(function(d){
+      if(d && d.id && (!delMap[d.id] || String(d.at) > String(delMap[d.id]))) delMap[d.id] = d.at || "";
+    });
+    var entMap = {};
+    [].concat(Ln.entries || [], Rn.entries || []).forEach(function(e){
+      if(!e || !e.id) return;
+      if(!entMap[e.id] || String(e.updatedAt || "") >= String(entMap[e.id].updatedAt || "")) entMap[e.id] = e;
+    });
+    var mergedEntries = Object.keys(entMap).map(function(id){ return entMap[id]; }).filter(function(e){
+      return !(delMap[e.id] && String(delMap[e.id]) >= String(e.updatedAt || ""));
+    });
+    var mergedDeleted = Object.keys(delMap).map(function(id){ return { id: id, at: delMap[id] }; }).slice(-100);
+    out["kt_freenote"] = JSON.stringify({ entries: mergedEntries, deleted: mergedDeleted, updatedAt: new Date().toISOString() });
   }
   /* 進行中セッションと絞り込み設定は、この端末側を優先（無ければサーバー側） */
   ["kt_progress", "kt_filter"].forEach(function(k){
