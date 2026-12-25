@@ -2788,7 +2788,7 @@ function computeReflowCore(raw){
     if(inTable[i] && inTable[i + 1]) join = false;
     if(curT === "" || nxtT === "") join = false;
     else if(/[。！？][」』）)】]*$/.test(curT)) join = false;
-    else if(/^[・•●○×※①②③④⑤⑥⑦⑧⑨⑩]/.test(nxtT)) join = false;
+    else if(/^[・•●○×※①②③④⑤⑥⑦⑧⑨⑩★◆■▶▲▼◇☆]/.test(nxtT)) join = false;
     else if(/^[0-9０-９]/.test(nxtT)) join = false;
     else if(/^[(（][0-9０-９]/.test(nxtT)) join = false;
     else if(/^[a-eａ-ｅ](?=[．.、)）\s]|$)/.test(nxtT)) join = false;
@@ -2811,7 +2811,9 @@ function computeReflowCore(raw){
        だけの行は次の行と、正誤記号（○〇◯×✕）だけの行は（次がラベル・記号でない限り）
        次の行と、「：」で始まる行は前の行と連結する。 */
     if(curTrim !== "" && nxtTrim !== ""){
-      if(/^[a-eａ-ｅ0-9０-９]+[.．、)]$/.test(curTrim)) join = true;
+      if(/^[⇔→↓↑⇒]+$/.test(curTrim) || /^[⇔→↓↑⇒]+$/.test(nxtTrim)) join = true;
+      else if(/^[★◆■▶▲▼◇☆]/.test(nxtTrim)) join = false;
+      else if(/^[a-eａ-ｅ0-9０-９]+[.．、)]$/.test(curTrim)) join = true;
       else if(/^[○〇◯×✕]$/.test(curTrim) && !/^[a-eａ-ｅ0-9０-９]+[.．、)]$/.test(nxtTrim) && !/^[○〇◯×✕]$/.test(nxtTrim)) join = true;
       else if(/^[：:]/.test(nxtTrim)) join = true;
     }
@@ -2923,11 +2925,22 @@ function bikoSpacePositions(raw){
   }
   return ins;
 }
+/* 文中で句点の直後にある見出し記号（★◆■▶▲▼◇☆●）の前に挿入すべき改行の位置。
+   「。▶腺ペスト：」のように見出しが前の文の末尾にくっついている場合のみ対象で、
+   文中の正当な記号（図中の●印・※の部分など、句点直後でないもの）は壊さない。
+   ◎は文末の正解マークのため対象外（2026-12-25 ユーザー指摘「3つ目の★の部分は
+   改行しないの？」、72-C-042）。 */
+function headingBreakPositions(raw){
+  var re = /[。！？]([★◆■▶▲▼◇☆●])/g, m, ins = [];
+  while((m = re.exec(raw)) !== null) ins.push(m.index + 1);
+  return ins;
+}
 /* 表示レイヤーで挿入する文字の一覧（{pos, ch}。pos は挿入先の raw オフセットで、
    その位置の文字の直前に挿入される）。 */
 function extraInsertions(raw){
   var list = [];
   stmtBreakPositions(raw).forEach(function(p){ list.push({ pos: p, ch: "\n" }); });
+  headingBreakPositions(raw).forEach(function(p){ list.push({ pos: p, ch: "\n" }); });
   seigoBreakPositions(raw).forEach(function(p){ list.push({ pos: p, ch: "\n" }); });
   bikoSpacePositions(raw).forEach(function(p){ list.push({ pos: p, ch: "　" }); });
   list.sort(function(a, b){ return a.pos - b.pos; });
@@ -6466,7 +6479,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":27,"65":26,"66":37,"67":31,"68":39,"69":35,"70":38,"71":41,"72":38,"73":39,"74":41,"75":40,"76":41,"77":44};
+var KT_DATA_VERSIONS = {"64":27,"65":26,"66":38,"67":31,"68":39,"69":36,"70":39,"71":42,"72":39,"73":39,"74":41,"75":40,"76":41,"77":45};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
