@@ -183,6 +183,8 @@
   .qimg-wrap img.qimg{border:none;border-radius:0}
   .qimg-wm{position:absolute;right:6px;bottom:6px;z-index:2;font-size:11px;line-height:1.35;color:rgba(255,255,255,.88);background:rgba(46,44,38,.38);padding:2px 8px;border-radius:999px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
   .explain .qimgs{margin:12px 0 0}
+  .expl-fig{margin:0}
+  .expl-cap{margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--ink-2)}
   .choices{display:grid;gap:10px}
   .choice{
     display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
@@ -1988,7 +1990,7 @@ function relatedBodyHtml(q){
     + '<p class="ans" style="margin-top:12px">正解：' + answerLabel(q) + "</p>"
     + '<p class="body"><b>解説</b>　' + expBodyHtml(q) + "</p>";
   if(q.expl_images && q.expl_images.length){
-    html += '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + "</div>";
+    html += explImgsHtml(q, true);
   }
   html += "</div>" + relatedHtml(q);
   return html;
@@ -3355,6 +3357,22 @@ function bindHighlighting(container, q){
 }
 
 function dedupExpl(q){var im=q.images||[];return (q.expl_images||[]).filter(function(s){return im.indexOf(s)<0;});}
+/* 解説画像のHTML。任意フィールド expl_captions（expl_images と同じ並びの文字列配列）が
+   あれば、空でないキャプションを画像直下に小さく表示する。dedup=true のときは
+   問題画像と同一の解説画像をキャプションごと隠す（従来の dedupExpl と同じ判定）。 */
+function explImgsHtml(q, dedup){
+  var imgs = q.expl_images || [];
+  var caps = q.expl_captions || [];
+  var im = q.images || [];
+  var parts = [];
+  for(var i = 0; i < imgs.length; i++){
+    if(dedup && im.indexOf(imgs[i]) >= 0) continue;
+    var img = '<img class="qimg" src="' + imgs[i] + '" alt="解説の画像" decoding="async" />';
+    var cap = caps[i] ? String(caps[i]).replace(/^\s+|\s+$/g, "") : "";
+    parts.push(cap ? '<figure class="expl-fig">' + img + '<figcaption class="expl-cap">' + escapeHtml(cap) + '</figcaption></figure>' : img);
+  }
+  return '<div class="qimgs">' + parts.join("") + '</div>';
+}
 function answerPanelHtml(q){
   var imgHtml = "";
   if(q.images && q.images.length){
@@ -3362,7 +3380,7 @@ function answerPanelHtml(q){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = explImgsHtml(q, true);
   }
   return '<p class="rans">正解：'+answerLabel(q)+'</p>'
     + hlBarHtml(q)
@@ -4685,7 +4703,7 @@ function answer(picked){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = explImgsHtml(q, true);
   }
   box.innerHTML = '<p class="verdict">'+(correct ? "○ 正解です" : "× 不正解")+'</p>'
     + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は'+answerIdxs(q).length+'つとも合って初めて正解です。</p>' : '')
@@ -4806,7 +4824,7 @@ function sessionReviewPanelHtml(q, item){
   }
   html += '<p class="rbody"><b>解説</b>　' + expBodyHtml(q) + '</p>';
   if(q.expl_images && q.expl_images.length){
-    html += '<div class="qimgs">' + q.expl_images.map(function(src){ return '<img class="qimg" src="'+src+'" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    html += explImgsHtml(q, false);
   }
   return html;
 }
@@ -5221,7 +5239,7 @@ function restoreAnsweredUI(q){
   }
   var explImgHtml = "";
   if(q.expl_images && q.expl_images.length){
-    explImgHtml = '<div class="qimgs">' + dedupExpl(q).map(function(src){ return '<img class="qimg" src="' + src + '" alt="解説の画像" decoding="async" />'; }).join("") + '</div>';
+    explImgHtml = explImgsHtml(q, true);
   }
   box.innerHTML = '<p class="verdict">' + (correct ? "○ 正解です" : "× 不正解") + '</p>'
     + (partial ? '<p class="ans">選んだうち1つは正解でしたが、この問題は' + answerIdxs(q).length + 'つとも合って初めて正解です。</p>' : '')
@@ -6801,7 +6819,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":34,"65":35,"66":47,"67":38,"68":48,"69":44,"70":49,"71":51,"72":49,"73":48,"74":51,"75":50,"76":52,"77":53};
+var KT_DATA_VERSIONS = {"64":35,"65":36,"66":48,"67":39,"68":49,"69":45,"70":49,"71":51,"72":50,"73":49,"74":52,"75":51,"76":53,"77":53};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
