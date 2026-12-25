@@ -72,6 +72,10 @@
   .materials-close{font-size:20px;line-height:1;background:none;border:none;color:var(--ink-2);padding:4px 8px}
   .materials-list{display:flex;flex-direction:column;gap:10px}
   .materials-list a{text-decoration:none;color:inherit}
+  .top-btns{display:flex;gap:8px;align-items:center}
+  .freenote-card{background:var(--card);border-radius:16px;padding:18px;max-width:560px;width:100%;box-shadow:var(--shadow);margin-top:4vh;max-height:88vh;overflow:auto}
+  .freenote-text{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14.5px;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:220px}
+  .freenote-text:focus{outline:3px solid #8FC4B8;outline-offset:1px;border-color:var(--accent)}
     .boot-warn{background:var(--amber-soft);border:1.5px solid #E3B64F;border-radius:14px;padding:14px 16px;margin:0 0 16px}
   .boot-warn-title{margin:0 0 4px;font-weight:800;font-size:16px;color:#7A5A12}
   .boot-warn-body{margin:0;font-size:14px;color:#7A5A12;line-height:1.6}
@@ -553,7 +557,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <header class="top">
     <div class="top-row">
       <span class="sample-note">収録：14年度分 全4,006問</span>
-      <button class="materials-btn" id="btnMaterials" type="button">資料</button>
+      <span class="top-btns"><button class="materials-btn" id="btnFreeNote" type="button">ノート</button><button class="materials-btn" id="btnMaterials" type="button">資料</button></span>
     </div>
     <h1>獣医師国家試験<br />対策アプリ</h1>
     <p class="lead">5択問題を解くと、その場で正解と解説が見られます。年度別やランダムなど8つのモードで解けて、間違えた問題・自己評価した問題の解き直し、メモ、途中からの再開もできます。</p>
@@ -788,6 +792,16 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <div class="materials-card">
     <div class="materials-head"><span class="materials-title">資料</span><button type="button" class="materials-close" id="btnMaterialsClose" aria-label="閉じる">×</button></div>
     <div class="materials-list" id="materialsList"></div>
+  </div>
+</div>
+
+<div class="materials-modal" id="freeNoteModal" role="dialog" aria-label="ノート">
+  <div class="freenote-card">
+    <div class="materials-head"><span class="materials-title">ノート</span><span class="memo-status" id="freeNoteStatus"></span><button type="button" class="materials-close" id="btnFreeNoteClose" aria-label="閉じる">×</button></div>
+    <textarea class="freenote-text" id="freeNoteText" maxlength="20000" rows="10" placeholder="自由に書き込めます"></textarea>
+    <div class="memo-imgs" id="freeNoteImgs"></div>
+    <div class="memo-actions"><label class="btn secondary memo-add">画像を追加<input type="file" id="freeNoteFile" accept="image/*" multiple hidden /></label><span class="memo-count" id="freeNoteCount"></span></div>
+    <p class="memo-note">画像は最大12枚まで。コピーした画像をテキスト欄に貼り付けても追加できます。自動で保存され、コピーIDの引き継ぎ・同期でも一緒に移ります。</p>
   </div>
 </div>
 
@@ -3733,6 +3747,89 @@ function initMaterials(){
   modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
 }
 
+/* ================= 自由ノート（ホームの「ノート」ボタン。kt_freenote に保存し同期対象） ================= */
+var FREENOTE_MAX_TEXT = 20000;
+var FREENOTE_MAX_IMGS = 12;
+function loadFreeNote(){
+  try{
+    var n = JSON.parse(lsGet("kt_freenote") || "null");
+    if(n && typeof n === "object") return { text: n.text || "", images: (n.images || []).slice(0, FREENOTE_MAX_IMGS) };
+  }catch(e){}
+  return { text: "", images: [] };
+}
+function saveFreeNote(note){
+  var text = (note.text || "").slice(0, FREENOTE_MAX_TEXT);
+  var images = (note.images || []).slice(0, FREENOTE_MAX_IMGS);
+  try{
+    if(!text && !images.length) localStorage.removeItem("kt_freenote");
+    else localStorage.setItem("kt_freenote", JSON.stringify({ text: text, images: images, updatedAt: new Date().toISOString() }));
+    return true;
+  }catch(e){ return false; }
+}
+function initFreeNote(){
+  var btn = document.getElementById("btnFreeNote");
+  var modal = document.getElementById("freeNoteModal");
+  var ta = document.getElementById("freeNoteText");
+  var grid = document.getElementById("freeNoteImgs");
+  var status = document.getElementById("freeNoteStatus");
+  var count = document.getElementById("freeNoteCount");
+  var fileInput = document.getElementById("freeNoteFile");
+  if(!btn || !modal || !ta || !grid) return;
+  var note = loadFreeNote();
+  var timer = null;
+  function persist(){
+    var ok = saveFreeNote(note);
+    if(status) status.textContent = ok ? "保存しました" : "保存できませんでした（端末の容量不足の可能性があります）";
+  }
+  function renderImgs(){
+    grid.innerHTML = note.images.map(function(src, i){
+      return '<div class="memo-thumb"><img src="' + src + '" alt="ノートの画像" /><button type="button" class="memo-del" data-del="' + i + '" aria-label="画像を削除">×</button></div>';
+    }).join("");
+    if(count) count.textContent = "画像 " + note.images.length + " / " + FREENOTE_MAX_IMGS + " 枚";
+    grid.querySelectorAll("[data-del]").forEach(function(b){
+      b.addEventListener("click", function(){
+        note.images.splice(parseInt(b.getAttribute("data-del"), 10), 1);
+        persist(); renderImgs();
+      });
+    });
+  }
+  function addFiles(files){
+    var imgs = Array.prototype.filter.call(files || [], function(f){ return f && f.type && f.type.indexOf("image/") === 0; });
+    if(!imgs.length) return;
+    var room = FREENOTE_MAX_IMGS - note.images.length;
+    if(room <= 0){ if(status) status.textContent = "画像は最大" + FREENOTE_MAX_IMGS + "枚までです"; return; }
+    imgs.slice(0, room).forEach(function(f){
+      memoImageFromFile(f, function(url){
+        if(url && note.images.length < FREENOTE_MAX_IMGS){ note.images.push(url); persist(); renderImgs(); }
+      });
+    });
+  }
+  function open(){
+    note = loadFreeNote();
+    ta.value = note.text;
+    if(status) status.textContent = "";
+    renderImgs();
+    modal.classList.add("show");
+  }
+  function close(){
+    if(timer){ clearTimeout(timer); timer = null; persist(); }
+    modal.classList.remove("show");
+  }
+  btn.addEventListener("click", open);
+  var closeBtn = document.getElementById("btnFreeNoteClose");
+  if(closeBtn) closeBtn.addEventListener("click", close);
+  modal.addEventListener("click", function(e){ if(e.target === modal) close(); });
+  ta.addEventListener("input", function(){
+    note.text = ta.value;
+    if(timer) clearTimeout(timer);
+    timer = setTimeout(persist, 400);
+  });
+  ta.addEventListener("paste", function(e){
+    if(e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files);
+  });
+  if(fileInput) fileInput.addEventListener("change", function(){ addFiles(fileInput.files); fileInput.value = ""; });
+}
+
 function initStudy(){
   /* 旧バージョンで手動タイマーが計測中のまま残っていた場合、その経過分を累計へ引き継いでからタイマー状態を消す（記録済みの累計は消さない） */
   try{
@@ -5968,7 +6065,7 @@ try{ f3Init(); }catch(e){}
      含まない応答を見て同期だけを静かに無効化する。通常の
      成績送信・無効化チェックには一切影響しない。
    ================================================================ */
-var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sec_filter","kt_sync_merged"];
+var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sec_filter","kt_sync_merged","kt_freenote"];
 var syncUnsupported = false;
 var syncBusy = false;
 var syncPushTimer = null;
@@ -6025,7 +6122,8 @@ function syncApplyData(data, updatedAt){
   SYNC_KEYS.forEach(function(k){
     try{
       if(data && Object.prototype.hasOwnProperty.call(data, k)) lsSet(k, data[k]);
-      else localStorage.removeItem(k);
+      /* 自由ノートは旧版端末のスナップショットにキーが無いだけでも消さない（次回pushで送り返す） */
+      else if(k !== "kt_freenote") localStorage.removeItem(k);
     }catch(e){}
   });
   lsSet("kt_sync_lmt", stamp);
@@ -6135,6 +6233,12 @@ function syncMergeSnapshots(localSnap, remoteSnap, opts){
       if(!mseen[f]){ mseen[f] = true; marr.push(f); }
     });
     out["kt_sync_merged"] = JSON.stringify(marr.slice(-50));
+  }
+  /* 自由ノート：updatedAt の新しい方を採用 */
+  if(has(localSnap, "kt_freenote") || has(remoteSnap, "kt_freenote")){
+    var Ln = syncParseObj(localSnap["kt_freenote"]), Rn = syncParseObj(remoteSnap["kt_freenote"]);
+    var ltN = Date.parse(Ln.updatedAt || "") || 0, rtN = Date.parse(Rn.updatedAt || "") || 0;
+    out["kt_freenote"] = rtN >= ltN && has(remoteSnap, "kt_freenote") ? remoteSnap["kt_freenote"] : localSnap["kt_freenote"];
   }
   /* 進行中セッションと絞り込み設定は、この端末側を優先（無ければサーバー側） */
   ["kt_progress", "kt_filter"].forEach(function(k){
@@ -6312,6 +6416,7 @@ try{ renderResumeBanner(); }catch(e){}
 try{ updateSummary(); }catch(e){}
 try{ initStudy(); }catch(e){}
 try{ initMaterials(); }catch(e){}
+try{ initFreeNote(); }catch(e){}
 try{ renderCow(); }catch(e){}
 
 /* ============ アップデートお知らせ ============
