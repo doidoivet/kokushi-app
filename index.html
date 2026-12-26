@@ -175,9 +175,11 @@
   @media(min-width:720px){.qtext{font-size:18.5px}}
   .qimgs{display:grid;gap:10px;margin:0 0 16px}
   .qimgs img.qimg{cursor:zoom-in}
-  .img-zoom{position:fixed;inset:0;z-index:9999;background:rgba(20,18,14,.92);overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center}
-  .img-zoom img{width:200%;max-width:none;height:auto;display:block;margin:auto;cursor:zoom-out}
+  .img-zoom{position:fixed;inset:0;z-index:9999;background:rgba(20,18,14,.94);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+  .img-zoom img{width:350%;max-width:none;height:auto;display:block;margin:0;cursor:zoom-out}
+  .img-zoom.mid img{width:180%}
   .img-zoom.fit img{width:100%}
+  .img-zoom .zoom-hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:4px 14px;border-radius:999px;font-size:13px;pointer-events:none;white-space:nowrap}
   .qimgs img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
   .qimg-wrap{position:relative;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .qimg-wrap img.qimg{border:none;border-radius:0}
@@ -937,10 +939,12 @@ document.addEventListener("click", function(e){
   if(t && t.classList && (t.classList.contains("qimg") || (t.tagName === "IMG" && t.closest && t.closest(".memo-thumb")))){
     var ov = document.createElement("div"); ov.className = "img-zoom";
     var im = document.createElement("img"); im.src = t.src; im.alt = t.alt || "";
-    ov.appendChild(im); document.body.appendChild(ov);
+    var hint = document.createElement("div"); hint.className = "zoom-hint"; hint.textContent = "スクロールで移動・タップで縮小/閉じる";
+    ov.appendChild(im); ov.appendChild(hint); document.body.appendChild(ov);
     ov.addEventListener("click", function(){
       if(ov.classList.contains("fit")){ ov.remove(); }
-      else { ov.classList.add("fit"); }
+      else if(ov.classList.contains("mid")){ ov.classList.remove("mid"); ov.classList.add("fit"); }
+      else { ov.classList.add("mid"); }
     });
   }
 });
