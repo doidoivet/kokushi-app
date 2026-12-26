@@ -175,11 +175,10 @@
   @media(min-width:720px){.qtext{font-size:18.5px}}
   .qimgs{display:grid;gap:10px;margin:0 0 16px}
   .qimgs img.qimg{cursor:zoom-in}
-  .img-zoom{position:fixed;inset:0;z-index:9999;background:rgba(20,18,14,.94);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
-  .img-zoom img{width:350%;max-width:none;height:auto;display:block;margin:0;cursor:zoom-out}
-  .img-zoom.mid img{width:180%}
-  .img-zoom.fit img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+  .img-zoom{position:fixed;inset:0;z-index:9999;background:rgba(20,18,14,.94);overflow:hidden;touch-action:pan-x pan-y pinch-zoom}
+  .img-zoom img{width:100%;height:100%;object-fit:contain;display:block;margin:0}
   .img-zoom .zoom-hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:4px 14px;border-radius:999px;font-size:13px;pointer-events:none;white-space:nowrap}
+  .img-zoom .zoom-close{position:fixed;top:14px;right:14px;width:44px;height:44px;border:none;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:1}
   .qimgs img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;background:#fff}
   .qimg-wrap{position:relative;display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
   .qimg-wrap img.qimg{border:none;border-radius:0}
@@ -937,15 +936,12 @@ ktApplyWatermarks();
 document.addEventListener("click", function(e){
   var t = e.target;
   if(t && t.classList && (t.classList.contains("qimg") || (t.tagName === "IMG" && t.closest && t.closest(".memo-thumb")))){
-    var ov = document.createElement("div"); ov.className = "img-zoom fit";
+    var ov = document.createElement("div"); ov.className = "img-zoom";
     var im = document.createElement("img"); im.src = t.src; im.alt = t.alt || "";
-    var hint = document.createElement("div"); hint.className = "zoom-hint"; hint.textContent = "タップで拡大・スクロールで移動";
-    ov.appendChild(im); ov.appendChild(hint); document.body.appendChild(ov);
-    ov.addEventListener("click", function(){
-      if(ov.classList.contains("fit")){ ov.classList.remove("fit"); ov.classList.add("mid"); hint.textContent = "タップでさらに拡大・スクロールで移動"; }
-      else if(ov.classList.contains("mid")){ ov.classList.remove("mid"); hint.textContent = "タップで閉じる・スクロールで移動"; }
-      else { ov.remove(); }
-    });
+    var hint = document.createElement("div"); hint.className = "zoom-hint"; hint.textContent = "ピンチで拡大縮小・×で閉じる";
+    var close = document.createElement("button"); close.className = "zoom-close"; close.type = "button"; close.textContent = "×"; close.setAttribute("aria-label", "閉じる");
+    close.addEventListener("click", function(ev){ ev.stopPropagation(); ov.remove(); });
+    ov.appendChild(im); ov.appendChild(hint); ov.appendChild(close); document.body.appendChild(ov);
   }
 });
 
