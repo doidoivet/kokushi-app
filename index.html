@@ -2360,6 +2360,13 @@ function seenTagHtml(q){
   var n = seenCount(q.id);
   return n > 0 ? '<span class="tag seen">既出 ×' + n + '</span>' : '';
 }
+/* 進捗表示（2026-12-27追加）：範囲内の「解いた数／総数・％」。解いた＝kt_seen に記録がある問題 */
+function progressText(list){
+  if(!list || !list.length) return '全0問';
+  var s = loadSeen(), done = 0;
+  list.forEach(function(q){ if((s[q.id] || 0) > 0) done++; });
+  return '解いた ' + done + '／' + list.length + '問（' + Math.round(done / list.length * 100) + '%）';
+}
 
 /* ================= 出題範囲の絞り込み（すべての解き方に適用。選択は端末内に保存： kt_filter） ================= */
 function currentFilter(){
@@ -2380,7 +2387,7 @@ function updateFilterNote(){
   if(!el) return;
   var s = loadSeen(), seen = 0;
   QUESTIONS.forEach(function(q){ if((s[q.id] || 0) > 0) seen++; });
-  el.textContent = "既出（1回以上解いた）問題：" + seen + "問 ／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問（全" + QUESTIONS.length + "問）";
+  el.textContent = "全体の進捗：解いた " + seen + "／" + QUESTIONS.length + "問（" + (QUESTIONS.length ? Math.round(seen / QUESTIONS.length * 100) : 0) + "%）／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問";
 }
 /* ================= 教科別のセクション絞り込み（全て／必須／A／B／C／D。選択は端末内に保存： kt_sec_filter） ================= */
 var currentSubjectStep = null;
@@ -4069,7 +4076,7 @@ function showView(name){
     var tab = document.getElementById("tab-"+v);
     if(tab) tab.setAttribute("aria-selected", v===name ? "true":"false");
   });
-  if(name==="home"){ if(typeof renderSrsBanner === "function") renderSrsBanner(); if(typeof buildReview === "function") buildReview(); if(typeof buildWrong === "function") buildWrong(); if(typeof updateStudyDisplay === "function") updateStudyDisplay(); if(typeof renderCow === "function") renderCow(); if(typeof renderResumeBanner === "function") renderResumeBanner(); if(typeof updateFilterNote === "function") updateFilterNote(); }
+  if(name==="home"){ if(typeof buildHome === "function"){ try{ buildHome(); }catch(e){} } if(typeof f3Init === "function"){ try{ f3Init(); }catch(e){} } if(typeof renderSrsBanner === "function") renderSrsBanner(); if(typeof buildReview === "function") buildReview(); if(typeof buildWrong === "function") buildWrong(); if(typeof updateStudyDisplay === "function") updateStudyDisplay(); if(typeof renderCow === "function") renderCow(); if(typeof renderResumeBanner === "function") renderResumeBanner(); if(typeof updateFilterNote === "function") updateFilterNote(); }
   if(name==="quiz"){ try{ repairQuizViewIfResultShown(); }catch(e){} }
   window.scrollTo({top:0});
 }
@@ -4092,9 +4099,9 @@ function renderSectionStep(year){
   var sg = document.getElementById("sectionGrid"); sg.innerHTML="";
   if(!year){
     YEARS.forEach(function(y){
-      var n = countBy(function(q){return q.year===y;});
+      var ylist = QUESTIONS.filter(function(q){return q.year===y;});
       var b = document.createElement("button"); b.className="pick"; b.type="button";
-      b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+n+'問</span>';
+      b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+progressText(ylist)+'</span>';
       b.addEventListener("click", function(){ renderSectionStep(y); });
       sg.appendChild(b);
     });
@@ -4110,7 +4117,7 @@ function renderSectionStep(year){
     if(!list.length) return;
     var secName = sec==="必須" ? "必須問題" : (sec+"問題");
     var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+secName+(hasPaw(pawKeySection(year, sec)) ? ' 🐾' : '')+'</span><span class="m">全'+list.length+'問</span>';
+    b.innerHTML = '<span class="t">'+secName+(hasPaw(pawKeySection(year, sec)) ? ' 🐾' : '')+'</span><span class="m">'+progressText(list)+'</span>';
     b.addEventListener("click", function(){ startQuiz(list, "セクション別（"+year+"・"+secName+"）", {kind:"section", year:year, section:sec, noShuffle:true}); });
     sg.appendChild(b);
   });
@@ -4127,7 +4134,7 @@ function renderSubjectStep(subject){
     SUBJECTS.forEach(function(s){
       var all = applySecFilter(QUESTIONS.filter(function(q){return q.subject===s;}));
       var b = document.createElement("button"); b.className="pick"; b.type="button";
-      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(secF === "all" ? "全" : "")+all.length+'問</span>';
+      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+progressText(all)+'</span>';
       if(!all.length){ b.disabled = true; b.style.opacity = ".45"; }
       b.addEventListener("click", function(){ renderSubjectStep(s); });
       el.appendChild(b);
@@ -4141,7 +4148,7 @@ function renderSubjectStep(subject){
   el.appendChild(back);
   var allList = applySecFilter(QUESTIONS.filter(function(q){return q.subject===subject;}));
   var bAll = document.createElement("button"); bAll.className="pick"; bAll.type="button";
-  bAll.innerHTML = '<span class="t">全年度</span><span class="m">'+(secF === "all" ? "全" : "")+allList.length+'問</span>';
+  bAll.innerHTML = '<span class="t">全年度</span><span class="m">'+progressText(allList)+'</span>';
   if(!allList.length){ bAll.disabled = true; bAll.style.opacity = ".45"; }
   bAll.addEventListener("click", function(){
     if(!allList.length) return;
@@ -4152,7 +4159,7 @@ function renderSubjectStep(subject){
     var list = allList.filter(function(q){return q.year===y;});
     if(!list.length && secF === "all") return;
     var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+(secF === "all" ? "全" : "")+list.length+'問</span>';
+    b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+progressText(list)+'</span>';
     if(!list.length){ b.disabled = true; b.style.opacity = ".45"; }
     b.addEventListener("click", function(){
       if(!list.length) return;
@@ -4165,9 +4172,9 @@ function renderSubjectStep(subject){
 function buildHome(){
   var yg = document.getElementById("yearGrid"); yg.innerHTML="";
   YEARS.forEach(function(y){
-    var n = countBy(function(q){return q.year===y;});
+    var ylist = QUESTIONS.filter(function(q){return q.year===y;});
     var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+y+'</span><span class="m">全'+n+'問</span>';
+    b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+progressText(ylist)+'</span>';
     b.addEventListener("click", function(){ startQuiz(QUESTIONS.filter(function(q){return q.year===y;}), y+"（年度別）", {kind:"year", year:y, noShuffle:true}); });
     yg.appendChild(b);
   });
@@ -4177,7 +4184,7 @@ function buildHome(){
     SUBJECTS.forEach(function(s){
       var all = QUESTIONS.filter(function(q){return q.subject===s;});
       var b = document.createElement("button"); b.className="pick"; b.type="button";
-      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(limit? ("ランダム"+Math.min(limit,all.length)+"問") : ("全"+all.length+"問"))+'</span>';
+      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(limit? ("ランダム"+Math.min(limit,all.length)+"問・") : "")+progressText(all)+'</span>';
       b.addEventListener("click", function(){
         if(limit){ startQuiz(all, s+"（"+label+"）", {kind:"random", sample:limit}); }
         else { startQuiz(all, s+"（"+label+"）"); }
@@ -4189,12 +4196,12 @@ function buildHome(){
   initSecFilterUI(function(){ renderSubjectStep(currentSubjectStep); });
   subjectGrid("subjectRandomGrid", 5, "科目別ランダム");
 
-  document.getElementById("btnRandomAll").addEventListener("click", function(){
+  document.getElementById("btnRandomAll").onclick = function(){
     startQuiz(QUESTIONS, "全年度ランダム", {kind:"random", sample:10});
-  });
-  document.getElementById("btnDaily100").addEventListener("click", function(){
+  };
+  document.getElementById("btnDaily100").onclick = function(){
     startQuiz(dailyQuestions(), "今日の100問", {kind:"daily", date:dailyDateStr(), noShuffle:true});
-  });
+  };
 
   var THEME_ORDER = {"公衆衛生学":["食中毒・食品衛生","乳肉卵の衛生・食肉検査","人獣共通感染症","家畜伝染病・防疫","疫学・統計","環境衛生","法規","家畜衛生・飼養管理","実験動物学","動物愛護・福祉","公衆衛生行政・総論","獣医療倫理・獣医師の責務","その他"],"微生物学":["細菌学総論","グラム陽性菌","グラム陰性菌","抗酸菌・スピロヘータ等","ウイルス学総論","DNAウイルス","RNAウイルス","真菌","線虫","吸虫","条虫","原虫","節足動物","免疫学","プリオン・その他病原体","その他"],"生理学":["細胞・膜生理","血液・体液","循環器生理","呼吸生理","消化・吸収生理","泌尿器生理","内分泌生理","生殖生理","神経生理","筋生理","感覚生理","代謝・生化学","体温調節・エネルギー代謝","その他"],"病理学":["細胞障害・適応・壊死","循環障害","炎症","免疫病理","腫瘍総論","代謝障害","先天異常・遺伝性疾患","消化器の病理","肝胆膵の病理","呼吸器の病理","循環器の病理","泌尿器の病理","生殖器の病理","神経系の病理","血液・造血器の病理","運動器の病理","皮膚・感覚器の病理","その他"],"内科学":["循環器疾患","呼吸器疾患","消化器疾患","肝胆膵疾患","泌尿器疾患","内分泌・代謝疾患","神経疾患","血液・免疫疾患","感染症","腫瘍","皮膚疾患","眼科疾患","口腔・歯科疾患","運動器疾患","中毒","臨床検査・画像診断","輸液・救急・栄養管理","行動学","その他"],"外科学":["外科総論","麻酔・周術期管理","軟部外科：消化器","軟部外科：泌尿生殖器","軟部外科：呼吸器・胸部","整形外科","神経外科","頭頸部・口腔外科","眼科外科","皮膚外科・腫瘍外科","繁殖学","産業動物の外科","馬の外科","その他"],"薬理毒性学":["薬理総論・薬物動態","自律神経作用薬","全身麻酔薬・局所麻酔薬","鎮痛薬・鎮静薬","中枢神経作用薬","循環器作用薬","血液に作用する薬","呼吸器作用薬","消化器作用薬","利尿薬・泌尿器作用薬","内分泌・代謝作用薬","抗炎症薬","抗菌薬","抗真菌薬・抗ウイルス薬","抗寄生虫薬","抗腫瘍薬","消毒薬","免疫抑制薬・免疫調整薬","毒性学・中毒","その他"],"解剖組織":["骨学","関節・靭帯","筋学","内臓学：消化器","内臓学：呼吸器","内臓学：泌尿生殖器","脈管学（心臓・血管・リンパ）","神経解剖学（中枢）","神経解剖学（末梢・自律）","感覚器","内分泌器官・皮膚","発生学","その他"]};
   var bySubject = {};
@@ -4209,7 +4216,7 @@ function buildHome(){
       var tset = {};
       list.forEach(function(q){ tset[themeOf(q)] = 1; });
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">全' + list.length + '問</span>';
+      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">' + progressText(list) + '</span>';
       b.addEventListener("click", function(){ renderThemeList(subj); });
       tl.appendChild(b);
     });
@@ -4233,7 +4240,7 @@ function buildHome(){
       var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
       var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
       var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + list.length + '問セット</span>';
+      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + progressText(list) + '</span>';
       b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t, {kind:"theme", subject:subj, theme:t}); });
       tl.appendChild(b);
     });
@@ -6235,15 +6242,15 @@ function f3Init(){
       var list = QUESTIONS.filter(function(q){ return q.year === y; });
       var b = document.createElement("button");
       b.className = "pick"; b.type = "button";
-      b.innerHTML = '<span class="t">'+escapeHtml(y)+'</span><span class="m">全'+list.length+'問・制限時間'+f3ExamMinutes(list)+'分（セクションごと）</span>';
+      b.innerHTML = '<span class="t">'+escapeHtml(y)+'</span><span class="m">'+progressText(list)+'・制限時間'+f3ExamMinutes(list)+'分（セクションごと）</span>';
       b.addEventListener("click", function(){ f3StartExam(y); });
       eg.appendChild(b);
     });
   }
   var sb = document.getElementById("btnSearch");
-  if(sb) sb.addEventListener("click", f3DoSearch);
+  if(sb && !(sb.dataset && sb.dataset.bound)){ if(sb.dataset) sb.dataset.bound = "1"; sb.addEventListener("click", f3DoSearch); }
   var si = document.getElementById("searchInput");
-  if(si) si.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); f3DoSearch(); } });
+  if(si && !(si.dataset && si.dataset.bound)){ if(si.dataset) si.dataset.bound = "1"; si.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); f3DoSearch(); } }); }
   f3RenderRadar();
 }
 try{ f3Init(); }catch(e){}
@@ -6819,7 +6826,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":42,"65":40,"66":58,"67":47,"68":57,"69":57,"70":59,"71":61,"72":64,"73":60,"74":65,"75":60,"76":62,"77":61};
+var KT_DATA_VERSIONS = {"64":43,"65":41,"66":61,"67":50,"68":61,"69":61,"70":62,"71":64,"72":69,"73":65,"74":69,"75":62,"76":65,"77":64};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
