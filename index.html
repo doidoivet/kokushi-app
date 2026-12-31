@@ -434,8 +434,9 @@
   .scope-grid button .t{font-weight:800;font-size:14px}
   .scope-grid button .m{font-size:11.5px;color:var(--ink-2)}
   .scope-summary{margin:16px 0 0;padding:12px 14px;background:var(--accent-soft2);border:1px solid #D8E6DE;border-radius:12px;font-size:14px;font-weight:700;line-height:1.65}
-  .scope-start{width:100%;margin-top:10px;font-size:16.5px;min-height:54px}
-  .scope-start:disabled{opacity:.5;cursor:default}
+  .scope-start{width:100%;margin-top:12px;font-size:19px;font-weight:800;letter-spacing:.03em;min-height:64px;border-radius:14px;box-shadow:0 6px 16px rgba(31,122,107,.35)}
+  .scope-start:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  .scope-start:disabled{opacity:.5;cursor:default;box-shadow:none}
   .scope-note{margin:8px 0 0;font-size:12.5px;color:var(--ink-2);line-height:1.6}
   /* 動物履歴モーダル */
   .cow-sec{cursor:pointer}
@@ -655,7 +656,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     <div id="lastResultWrap"></div>
 
     <div class="sec" id="scopeCard">
-      <h2 style="margin:0 0 4px;font-size:18px">出題範囲を決めて解く</h2>
+      <h2 style="margin:0 0 4px;font-size:18px">出題範囲</h2>
       <p class="desc" id="filterNote" style="margin:0;color:var(--ink-2);font-size:13.5px"></p>
       <div id="scopeBody"></div>
     </div>
@@ -704,7 +705,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
     <div class="sec">
       <h2 style="margin:0 0 4px;font-size:18px">科目別の正答率</h2>
-      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを、ホームの「出題範囲を決めて解く」で科目を絞って解き直すのがおすすめです。</p>
+      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを、ホームの「出題範囲」で科目を絞って解き直すのがおすすめです。</p>
       <div id="subjectBars"></div>
     </div>
     <div class="sec" id="yearRateSec">
@@ -4328,7 +4329,7 @@ function renderScopeCard(){
     var mins = (typeof f3ExamMinutes === "function") ? f3ExamMinutes(pool) : 0;
     html += '<p class="scope-note">本番形式は年度を選ぶと、その年度の全問をセクションごとの制限時間（必須50分・A〜D各120分）で解きます。対象・必須・A・B・C・D・科目・出し方は固定されます。ほかの条件を変えると制限時間は「なし」に戻ります。</p>';
     html += '<p class="scope-summary">' + escapeHtml(s.year) + '・本番形式：' + pool.length + '問（' + progressText(pool) + '）／制限時間 合計' + mins + '分（セクションごと）</p>';
-    html += '<button type="button" class="btn scope-start" id="scopeStart">本番形式をはじめる</button>';
+    html += '<button type="button" class="btn scope-start" id="scopeStart">▶ 本番形式をはじめる（' + pool.length + '問）</button>';
   } else {
     var startN = (s.order === "random" && s.count) ? Math.min(s.count, pool.length) : pool.length;
     html += '<p class="scope-summary">' + escapeHtml(scopeLabel(s)) + '：' + pool.length + '問（' + progressText(pool) + '）'
@@ -4336,7 +4337,7 @@ function renderScopeCard(){
     if(!pool.length){
       html += '<p class="scope-note">この条件の問題はありません。条件を変えてください。</p>';
     }
-    html += '<button type="button" class="btn scope-start" id="scopeStart"' + (pool.length ? "" : " disabled") + '>この範囲で解く（' + startN + '問）</button>';
+    html += '<button type="button" class="btn scope-start" id="scopeStart"' + (pool.length ? "" : " disabled") + '>▶ この範囲で解く（' + startN + '問）</button>';
   }
   body.innerHTML = html;
   var toggle = document.getElementById("scopeSubjectToggle");
@@ -7130,7 +7131,7 @@ function initUpdateNotice(){
    その年度だけが再ダウンロードされる。索引の中身（科目・テーマ・
    連問ブロック等）が変わるときは索引を作り直し、KT_INDEX_VER も上げる。 */
 window.__ktDataLoading = true;
-var KT_DATA_VERSIONS = {"64":46,"65":44,"66":66,"67":59,"68":71,"69":71,"70":69,"71":73,"72":75,"73":75,"74":76,"75":70,"76":74,"77":71};
+var KT_DATA_VERSIONS = {"64":46,"65":44,"66":66,"67":59,"68":71,"69":71,"70":70,"71":74,"72":76,"73":76,"74":76,"75":70,"76":74,"77":71};
 var KT_INDEX_VER = 3;
 var KT_LOAD_YEARS = [77,76,75,74,73,72,71,70,69,68,67,66,65,64];
 var KT_BY_ID = {};
