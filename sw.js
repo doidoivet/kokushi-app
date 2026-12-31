@@ -29,11 +29,11 @@
 クエリ＝版番号まで含めて一致を判定する）。
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
-var CORE_CACHE = "kt-core-v193";
+var CORE_CACHE = "kt-core-v194";
 var DATA_CACHE = "kt-data-y1";
 var MATERIALS_CACHE = "kt-materials-v1";
 var PREV_DATA_CACHE = "kt-data-v24";
-var DATA_VERSIONS = {"64":47,"65":45,"66":71,"67":61,"68":73,"69":76,"70":73,"71":75,"72":79,"73":81,"74":79,"75":74,"76":77,"77":73};
+var DATA_VERSIONS = {"64":48,"65":45,"66":71,"67":61,"68":73,"69":76,"70":73,"71":75,"72":79,"73":81,"74":80,"75":74,"76":78,"77":74};
 var INDEX_VER = 3;
 var CORE_FILES = [
 "./",
