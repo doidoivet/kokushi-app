@@ -4183,6 +4183,7 @@ function buildHome(){
    本番形式は制限時間の選択として吸収し、エンジン（f3StartExam）は無変更。 */
 var SCOPE_SECTIONS = ["必須", "A", "B", "C", "D"];
 var scopeSubjectOpen = false;
+var scopeSectionOpen = false;
 var scopeThemeOpen = false;
 function scopeDefault(){
   return { target:"all", year:"all", section:"all", subject:"all", theme:"all", order:"seq", count:0, exam:false };
@@ -4282,11 +4283,22 @@ function renderScopeCard(){
   var yearItems = [{ v:"all", t:"全年度" }].concat(YEARS.map(function(y){ return { v:y, t:y }; }));
   html += chipRow("年度", yearItems, s.year, "year", false, true);
   var secBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
-  html += chipRow("必須・A・B・C・D",
+  var secLabel = s.section === "all" ? "すべて" : s.section;
+  var secPool = s.section === "all" ? secBase : secBase.filter(function(q){ return q.section === s.section; });
+  html += '<div class="scope-row"><p class="scope-label">必須・A・B・C・D</p>'
+    + '<button type="button" class="scope-subject-toggle" id="scopeSectionToggle" aria-expanded="' + (scopeSectionOpen ? "true" : "false") + '"' + (s.exam ? " disabled" : "") + '>'
+    + '<span>' + escapeHtml(secLabel) + ' ' + (scopeSectionOpen ? "▾" : "▸") + '</span>'
+    + '<span class="m">' + progressText(secPool) + '</span></button>';
+  if(scopeSectionOpen && !s.exam){
+    html += '<div class="scope-chips" role="group" aria-label="必須・A・B・C・D" style="margin-top:10px">';
     [{ v:"all", t:"すべて", m:progressText(secBase) }].concat(SCOPE_SECTIONS.map(function(x){
       return { v:x, t:x, m:progressText(secBase.filter(function(q){ return q.section === x; })) };
-    })),
-    s.section, "section", s.exam, false);
+    })).forEach(function(it){
+      html += '<button type="button" data-scope-key="section" data-scope-val="' + escapeHtml(String(it.v)) + '" aria-pressed="' + (String(s.section) === String(it.v) ? "true" : "false") + '">' + escapeHtml(it.t) + '<span class="m">' + escapeHtml(it.m) + '</span></button>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
   /* 科目・分野：畳んで1行、タップで19科目グリッド */
   var subjLabel = s.subject === "all" ? "すべての科目" : s.subject + (s.theme !== "all" ? "／" + s.theme : "");
   var yearBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
@@ -4348,6 +4360,8 @@ function renderScopeCard(){
   body.innerHTML = html;
   var toggle = document.getElementById("scopeSubjectToggle");
   if(toggle) toggle.addEventListener("click", function(){ scopeSubjectOpen = !scopeSubjectOpen; renderScopeCard(); });
+  var secToggle = document.getElementById("scopeSectionToggle");
+  if(secToggle) secToggle.addEventListener("click", function(){ scopeSectionOpen = !scopeSectionOpen; renderScopeCard(); });
   body.querySelectorAll("[data-scope-key]").forEach(function(b){
     b.addEventListener("click", function(){
       var key = b.getAttribute("data-scope-key");
