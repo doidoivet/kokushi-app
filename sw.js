@@ -29,11 +29,11 @@
 クエリ＝版番号まで含めて一致を判定する）。
 成績送信（Googleフォーム）と有効チェック（Apps Script）へのリクエストは
 キャッシュせず、そのままネットワークへ通す。 */
-var CORE_CACHE = "kt-core-v194";
+var CORE_CACHE = "kt-core-v195";
 var DATA_CACHE = "kt-data-y1";
 var MATERIALS_CACHE = "kt-materials-v1";
 var PREV_DATA_CACHE = "kt-data-v24";
-var DATA_VERSIONS = {"64":48,"65":45,"66":71,"67":61,"68":73,"69":76,"70":73,"71":75,"72":79,"73":81,"74":80,"75":74,"76":78,"77":74};
+var DATA_VERSIONS = {"64":48,"65":45,"66":71,"67":61,"68":73,"69":76,"70":73,"71":75,"72":79,"73":82,"74":80,"75":74,"76":78,"77":74};
 var INDEX_VER = 3;
 var CORE_FILES = [
 "./",
@@ -71,7 +71,7 @@ if (existing.length > 0) return null;
 return caches.open(PREV_DATA_CACHE).then(function (old) {
 return old.keys().then(function (reqs) {
 return Promise.all(reqs.map(function (req) {
-var m = /bank(\d+)\.json$/.exec(new URL(req.url).pathname);
+var m = /bank(\d+)(?:_\d+)?\.json$/.exec(new URL(req.url).pathname);
 if (!m) return null;
 var yy = m[1];
 if (DATA_VERSIONS[yy] == null) return null;
@@ -90,7 +90,7 @@ return dataCache.keys().then(function (reqs) {
 return Promise.all(reqs.map(function (req) {
 var url = new URL(req.url);
 var v = parseInt((url.searchParams.get("v") || ""), 10);
-var m = /bank(\d+)\.json$/.exec(url.pathname);
+var m = /bank(\d+)(?:_\d+)?\.json$/.exec(url.pathname);
 if (m) {
 if (DATA_VERSIONS[m[1]] != null && v !== DATA_VERSIONS[m[1]]) return dataCache.delete(req);
 return null;
