@@ -413,6 +413,45 @@
   .filter-opts button{border:1.5px solid var(--line);background:var(--card-2);color:var(--ink-2);padding:9px 15px;border-radius:999px;font-weight:700;font-size:14px;min-height:44px}
   .filter-opts button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
   .filter-opts button:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  /* 出題範囲カード（2026-12-31 UI再設計） */
+  .scope-row{margin-top:14px}
+  .scope-row:first-of-type{margin-top:10px}
+  .scope-label{margin:0;font-size:12.5px;font-weight:800;letter-spacing:.04em;color:var(--ink-3)}
+  .scope-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}
+  .scope-chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .scope-chips button{flex:none;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink-2);padding:8px 14px;border-radius:999px;font-weight:700;font-size:13.5px;min-height:40px;cursor:pointer;font:inherit}
+  .scope-chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .scope-chips button:disabled{opacity:.45;cursor:default}
+  .scope-chips button:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  .scope-subject-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink);border-radius:12px;padding:11px 14px;min-height:48px;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;margin-top:7px}
+  .scope-subject-toggle:disabled{opacity:.45;cursor:default}
+  .scope-subject-toggle .m{font-size:12px;color:var(--ink-2);font-weight:700}
+  .scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  @media(min-width:720px){.scope-grid{grid-template-columns:repeat(4,1fr)}}
+  .scope-grid button{text-align:left;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink);border-radius:12px;padding:9px 12px;min-height:52px;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:1px;justify-content:center}
+  .scope-grid button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .scope-grid button[aria-pressed="true"] .m{color:#EAF3EF}
+  .scope-grid button .t{font-weight:800;font-size:14px}
+  .scope-grid button .m{font-size:11.5px;color:var(--ink-2)}
+  .scope-summary{margin:16px 0 0;padding:12px 14px;background:var(--accent-soft2);border:1px solid #D8E6DE;border-radius:12px;font-size:14px;font-weight:700;line-height:1.65}
+  .scope-start{width:100%;margin-top:10px;font-size:16.5px;min-height:54px}
+  .scope-start:disabled{opacity:.5;cursor:default}
+  .scope-note{margin:8px 0 0;font-size:12.5px;color:var(--ink-2);line-height:1.6}
+  /* 動物履歴モーダル */
+  .cow-sec{cursor:pointer}
+  .cow-hint{margin:2px 0 0;font-size:12px;color:var(--ink-3);font-weight:700}
+  .daily-card{background:var(--card);border-radius:16px;padding:18px;max-width:520px;width:100%;box-shadow:var(--shadow);margin-top:4vh;max-height:88vh;overflow:auto}
+  .daily-head-pet{margin:0 0 2px;font-size:15px;font-weight:800}
+  .daily-head-sub{margin:0 0 12px;font-size:13px;color:var(--ink-2);font-weight:700}
+  .daily-week{margin:0 0 12px;padding:11px 13px;background:var(--accent-soft2);border:1px solid #D8E6DE;border-radius:12px;font-size:14px;font-weight:800;line-height:1.65}
+  .daily-row{padding:9px 2px;border-top:1px dashed var(--line)}
+  .daily-row-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px;font-weight:700}
+  .daily-date{font-weight:800;min-width:74px}
+  .daily-rate{color:var(--accent-dark);font-weight:800}
+  .daily-pre{color:var(--ink-3);font-weight:700}
+  .daily-bar{height:8px;background:#EDE6D5;border-radius:999px;overflow:hidden;margin-top:6px}
+  .daily-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+  .daily-note{margin:12px 0 0;font-size:12.5px;color:var(--ink-2);line-height:1.65}
   .resume-sec{border-color:#CBE0D6;background:var(--accent-soft2)}
   .srs-sec{border:2px solid var(--accent);background:var(--accent-soft2)}
   .srs-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -574,10 +613,10 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
   <header class="top">
     <div class="top-row">
       <span class="sample-note">収録：14年度分 全4,006問</span>
-      <span class="top-btns"><button class="materials-btn" id="btnFreeNote" type="button">ノート</button><button class="materials-btn" id="btnMaterials" type="button">資料</button></span>
+      <span class="top-btns"><button class="materials-btn" id="btnFreeNote" type="button">ノート</button><button class="materials-btn" id="btnSyncOpen" type="button">端末引き継ぎ</button><button class="materials-btn" id="btnMaterials" type="button">資料</button></span>
     </div>
     <h1>獣医師国家試験<br />対策アプリ</h1>
-    <p class="lead">5択問題を解くと、その場で正解と解説が見られます。年度別やランダムなど8つのモードで解けて、間違えた問題・自己評価した問題の解き直し、メモ、途中からの再開もできます。</p>
+    <p class="lead">5択問題を解くと、その場で正解と解説が見られます。出題範囲を決めて解けて、本番形式・間違えた問題の解き直し、自己評価した問題の見直し、メモ、途中からの再開もできます。</p>
 
     <div class="summary" aria-label="学習サマリー">
       <div class="sum-card"><div class="k">解いた問題</div><div class="v"><span id="sumTotal">0</span><small> 問</small></div><div class="s">この端末の累計（全期間）</div></div>
@@ -605,122 +644,37 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       <input type="text" id="nameInput" placeholder="名前" autocomplete="off" />
     </div>
 
-    <div class="sec cow-sec">
+    <div class="sec cow-sec" id="cowSec" role="button" tabindex="0" aria-label="動物をタップすると直近1週間の履歴が見られます">
       <p class="cow-name" id="cowName"></p>
       <img class="cow-img" id="cowImg" alt="" />
       <div class="cow-grads" id="cowGrads"></div>
+      <p class="cow-hint">タップで直近1週間の履歴</p>
     </div>
 
     <div id="resumeWrap"></div>
     <div id="lastResultWrap"></div>
 
-    <div class="sec">
-      <h2 style="margin:0 0 4px;font-size:18px">出題範囲の絞り込み</h2>
-      <p class="desc" style="margin:0;color:var(--ink-2);font-size:13.5px">年度別・セクション別・教科別・ランダム・類題など、すべての解き方に適用されます。「既出」は、この端末で1回以上解いた問題です。</p>
-      <div class="filter-opts" role="group" aria-label="出題範囲の絞り込み">
-        <button type="button" data-filter="all" aria-pressed="true">すべて</button>
-        <button type="button" data-filter="seen" aria-pressed="false">解いたことのある問題だけ</button>
-        <button type="button" data-filter="unseen" aria-pressed="false">解いたことのない問題だけ</button>
-      </div>
-      <p class="desc" id="filterNote" style="margin:10px 0 0;color:var(--ink-2);font-size:13px"></p>
-    </div>
-
-    <!-- F3（2026-11-28 追加）：模試モード -->
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead7" aria-expanded="false" aria-controls="modeBody7"><span class="sec-num">1</span><span class="mode-title">本番形式</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody7" hidden>
-        <div class="grid years" id="examYearGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead1" aria-expanded="false" aria-controls="modeBody1"><span class="sec-num">2</span><span class="mode-title">年度別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody1" hidden>
-        <p class="desc mode-desc">セクション順（必須→A→B→C→D）に全問を通して出題します。</p>
-        <div class="grid years" id="yearGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead2" aria-expanded="false" aria-controls="modeBody2"><span class="sec-num">3</span><span class="mode-title">セクション別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody2" hidden>
-        <p class="desc mode-desc">年度を選んでから、必須・A・B・C・Dのセクションを選ぶと、そのセクションの問題だけを問番号順に解けます。</p>
-        <div class="grid years" id="sectionGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead3" aria-expanded="false" aria-controls="modeBody3"><span class="sec-num">4</span><span class="mode-title">教科別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody3" hidden>
-        <p class="desc mode-desc">科目を選ぶと、年度も選べます。全年度を通して解くことも、年度を絞って解くこともできます。セクションで絞ると「A問題の寄生虫学だけ」のように、教科×年度×セクションで解けます。</p>
-        <div class="filter-opts" role="group" aria-label="セクションの絞り込み" id="secFilterOpts">
-          <button type="button" data-secfilter="all" aria-pressed="true">全セクション</button>
-          <button type="button" data-secfilter="必須" aria-pressed="false">必須だけ</button>
-          <button type="button" data-secfilter="A" aria-pressed="false">Aだけ</button>
-          <button type="button" data-secfilter="B" aria-pressed="false">Bだけ</button>
-          <button type="button" data-secfilter="C" aria-pressed="false">Cだけ</button>
-          <button type="button" data-secfilter="D" aria-pressed="false">Dだけ</button>
-        </div>
-        <p class="desc" id="secFilterNote" style="margin:10px 0 12px;color:var(--ink-2);font-size:13px"></p>
-        <div class="grid subjects" id="subjectGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead5" aria-expanded="false" aria-controls="modeBody5"><span class="sec-num">5</span><span class="mode-title">分野別に解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody5" hidden>
-        <p class="desc mode-desc">まず科目を選び、次にその科目の小テーマ（分野）を選ぶと、そのテーマの問題だけをまとめて解けます。同じテーマの問題を連続で解くと、問われ方のパターンが見えてきます。</p>
-        <div class="list-picks" id="themeList"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead4" aria-expanded="false" aria-controls="modeBody4"><span class="sec-num">6</span><span class="mode-title">ランダムに解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody4" hidden>
-        <p class="desc mode-desc">本番形式の腕試しに。全年度ランダムは全4,006問から10問を抽出します。</p>
-        <div class="list-picks">
-          <button class="theme-row" id="btnRandomAll"><span><span class="tt">全年度ランダム</span><br /><span class="tm">全年度・全科目から10問</span></span><span class="pill">10問</span></button>
-        </div>
-        <p class="desc" style="margin-top:14px;font-weight:700;color:var(--ink)">科目別ランダム（科目を選ぶと、その科目の収録問題をランダム順に出題）</p>
-        <div class="grid subjects" id="subjectRandomGrid"></div>
-      </div>
-    </div>
-
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead6" aria-expanded="false" aria-controls="modeBody6"><span class="sec-num">7</span><span class="mode-title">間違えた問題だけを解く</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody6" hidden>
-        <p class="desc mode-desc">どのモードで解いても、最新の回答が不正解だった問題だけがここに集まります（この端末に保存され、アプリを閉じても残ります）。科目を選ぶと、その科目の間違えた問題をランダムな順番で出題します。解き直して正解すると、その問題はここから外れます。</p>
-        <div id="wrongWrap"></div>
-      </div>
+    <div class="sec" id="scopeCard">
+      <h2 style="margin:0 0 4px;font-size:18px">出題範囲を決めて解く</h2>
+      <p class="desc" id="filterNote" style="margin:0;color:var(--ink-2);font-size:13.5px"></p>
+      <div id="scopeBody"></div>
     </div>
 
     <div class="sec">
-      <div class="sec-head"><div class="sec-num">8</div><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。解説にマーカーを引いた問題は「マーカーした問題」として並びます。</p></div></div>
+      <div class="sec-head"><div><h2>見直し（自己評価）</h2><p class="desc">解説画面で自己評価を付けた問題がここに集まります。評価はこの端末に保存され、次回開いたときも残ります。解説画面で書いたマイメモは、メモを書いた問題として下に並び、ここからも確認・編集できます。解説にマーカーを引いた問題は「マーカーした問題」として並びます。</p></div></div>
       <div id="reviewWrap"></div>
       <div id="memoWrap"></div>
     </div>
 
     <!-- F3（2026-11-28 追加）：キーワード検索 -->
     <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead8" aria-expanded="false" aria-controls="modeBody8"><span class="sec-num">9</span><span class="mode-title">キーワード検索</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
+      <button type="button" class="mode-head" id="modeHead8" aria-expanded="false" aria-controls="modeBody8"><span class="mode-title">キーワード検索</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
       <div class="mode-body" id="modeBody8" hidden>
         <div class="f3-search-row">
           <input type="text" id="searchInput" placeholder="キーワード" autocomplete="off" />
           <button type="button" class="btn" id="btnSearch">検索</button>
         </div>
         <div id="searchResults"></div>
-      </div>
-    </div>
-    <!-- SYNC（2026-11-29 追加）：端末引き継ぎ -->
-    <div class="sec mode-sec">
-      <button type="button" class="mode-head" id="modeHead9" aria-expanded="false" aria-controls="modeBody9"><span class="sec-num">10</span><span class="mode-title">端末引き継ぎ</span><span class="acc-toggle"><span class="acc-toggle-label">開く</span><span class="acc-chevron" aria-hidden="true">▼</span></span></button>
-      <div class="mode-body" id="modeBody9" hidden>
-        <p class="desc" id="syncStatus" style="margin:0 0 10px"></p>
-        <p class="desc sync-label">ほかの端末の記録を引き継ぐ</p>
-        <div class="f3-search-row">
-          <input type="text" id="syncIdIn" placeholder="コピーID" autocomplete="off" />
-        </div>
-        <button type="button" class="btn secondary sync-full" id="btnSyncRestore">引き継ぐ</button>
       </div>
     </div>
 
@@ -750,7 +704,7 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
     </div>
     <div class="sec">
       <h2 style="margin:0 0 4px;font-size:18px">科目別の正答率</h2>
-      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを教科別モードで解き直すのがおすすめです。</p>
+      <p class="desc" style="margin:0 0 8px;color:var(--ink-2);font-size:13.5px">バーの色が黄色い科目が苦手分野です。まずはそこを、ホームの「出題範囲を決めて解く」で科目を絞って解き直すのがおすすめです。</p>
       <div id="subjectBars"></div>
     </div>
     <div class="sec" id="yearRateSec">
@@ -802,6 +756,25 @@ setTimeout(function(){ __ktBootCheck(1); }, 10000);
       <p class="gate-sync-msg" id="gateSyncMsg"></p>
     </div>
 
+  </div>
+</div>
+
+<div class="materials-modal" id="syncModal" role="dialog" aria-label="端末引き継ぎ">
+  <div class="materials-card">
+    <div class="materials-head"><span class="materials-title">端末引き継ぎ</span><button type="button" class="materials-close" id="btnSyncClose" aria-label="閉じる">×</button></div>
+    <p class="desc" id="syncStatus" style="margin:0 0 10px"></p>
+    <p class="desc sync-label">ほかの端末の記録を引き継ぐ</p>
+    <div class="f3-search-row">
+      <input type="text" id="syncIdIn" placeholder="コピーID" autocomplete="off" />
+    </div>
+    <button type="button" class="btn secondary sync-full" id="btnSyncRestore">引き継ぐ</button>
+  </div>
+</div>
+
+<div class="materials-modal" id="dailyModal" role="dialog" aria-label="直近1週間の履歴">
+  <div class="daily-card">
+    <div class="materials-head"><span class="materials-title">直近1週間</span><button type="button" class="materials-close" id="btnDailyClose" aria-label="閉じる">×</button></div>
+    <div id="dailyBody"></div>
   </div>
 </div>
 
@@ -1129,6 +1102,7 @@ function curStreakShown(){
 function deferEnabled(){
   if(!session) return false;
   var k = session.meta && session.meta.kind;
+  if(session.meta && session.meta.target === "wrong") return false;
   return !(k === "srs" || k === "review" || k === "wrong");
 }
 function blockMembersInQueue(q){
@@ -1212,7 +1186,8 @@ function commitPendingEntry(q, entry){
   recordCumStats(q, correct);
   recordSeen(q.id);
   updateWrong(q.id, correct);
-  updateCow(q.id, correct);
+  var cowEarned1 = updateCow(q.id, correct);
+  recordDaily(q, correct, cowEarned1);
   srsOnAnswer(q.id, correct);
   session.answers.push({ subject:q.subject, correct:correct, id:q.id, picked:pickedArr.slice() });
   delete entry.pending;
@@ -1271,6 +1246,7 @@ function reviseRecordedAnswer(q, oldEntry, pickedArr, correct){
   }
   unrecordCumStats(q, oldCorrect);
   recordCumStats(q, correct);
+  var cowBefore = loadCow()[q.id] === 1;
   var m = loadCow();
   var cur = (typeof m[q.id] === "number") ? m[q.id] : 0;
   cur += oldCorrect ? -1 : 1;
@@ -1281,6 +1257,7 @@ function reviseRecordedAnswer(q, oldEntry, pickedArr, correct){
   if(cur < -1) cur = -1;
   if(cur === 0) delete m[q.id]; else m[q.id] = cur;
   saveCow(m);
+  reviseDaily(q, oldCorrect, correct, (loadCow()[q.id] === 1 ? 1 : 0) - (cowBefore ? 1 : 0));
   updateWrong(q.id, correct);
   if(oldCorrect && !correct){
     srsOnAnswer(q.id, false);
@@ -2298,7 +2275,16 @@ function checkPawAward(total, correct){
   if(!total || correct !== total || !session || !session.meta) return;
   var m = session.meta, key = null, unit = 0;
   if(m.secFilter) return; /* セクションで絞ったセッションでは肉球を付けない */
-  if(m.kind === "section"){
+  if(m.kind === "scope"){
+    if(m.target !== "all") return;
+    if(m.year && m.section && !m.subject && !m.theme){
+      unit = countBy(function(q){ return q.year === m.year && q.section === m.section; });
+      if(total === unit) key = pawKeySection(m.year, m.section);
+    } else if(m.subject && m.theme && !m.year && !m.section){
+      unit = countBy(function(q){ return q.subject === m.subject && (q.theme || "その他") === m.theme; });
+      if(total === unit) key = pawKeyTheme(m.subject, m.theme);
+    }
+  } else if(m.kind === "section"){
     unit = countBy(function(q){ return q.year === m.year && q.section === m.section; });
     if(total === unit) key = pawKeySection(m.year, m.section);
   } else if(m.kind === "theme"){
@@ -2310,9 +2296,10 @@ function checkPawAward(total, correct){
 function cowTotalPoints(){ var m = loadCow(), t = 0; for(var k in m){ if(typeof m[k] === "number") t += m[k]; } return t; }
 function petState(){ var t = cowTotalPoints(); var a = Math.floor(t / 330); if(a > PET_ANIMALS.length - 1) a = PET_ANIMALS.length - 1; var s = Math.floor((t - a * 330) / 30) + 1; if(s > 11) s = 11; return { animal:a, stage:s, step:a * 11 + s, total:t }; }
 function updateCow(id, correct){
-  if(!correct) return;
+  if(!correct) return false;
   var m = loadCow();
-  if(m[id] !== 1){ m[id] = 1; saveCow(m); }
+  if(m[id] !== 1){ m[id] = 1; saveCow(m); return true; }
+  return false;
 }
 var cowShownStep = 0;
 function renderCow(){
@@ -2387,7 +2374,12 @@ function updateFilterNote(){
   if(!el) return;
   var s = loadSeen(), seen = 0;
   QUESTIONS.forEach(function(q){ if((s[q.id] || 0) > 0) seen++; });
-  el.textContent = "全体の進捗：解いた " + seen + "／" + QUESTIONS.length + "問（" + (QUESTIONS.length ? Math.round(seen / QUESTIONS.length * 100) : 0) + "%）／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問";
+  var rateText = "";
+  try{
+    var st = (typeof cumStats !== "undefined" && cumStats) ? cumStats : loadStats();
+    if(st && st.total > 0) rateText = "／ 総合正答率 " + Math.round(st.correct / st.total * 100) + "%（" + st.correct + "／" + st.total + "問）";
+  }catch(e){}
+  el.textContent = "全体の進捗：解いた " + seen + "／" + QUESTIONS.length + "問（" + (QUESTIONS.length ? Math.round(seen / QUESTIONS.length * 100) : 0) + "%）／ まだ解いていない問題：" + (QUESTIONS.length - seen) + "問" + rateText;
 }
 /* ================= 教科別のセクション絞り込み（全て／必須／A／B／C／D。選択は端末内に保存： kt_sec_filter） ================= */
 var currentSubjectStep = null;
@@ -4096,7 +4088,7 @@ function shuffle(a){ var x=a.slice(); for(var i=x.length-1;i>0;i--){ var j=Math.
 
 /* セクション別：まず年度を選び、次にその年度のセクションを選ぶ2段階 */
 function renderSectionStep(year){
-  var sg = document.getElementById("sectionGrid"); sg.innerHTML="";
+  var sg = document.getElementById("sectionGrid"); if(!sg) return; sg.innerHTML="";
   if(!year){
     YEARS.forEach(function(y){
       var ylist = QUESTIONS.filter(function(q){return q.year===y;});
@@ -4127,7 +4119,7 @@ function renderSectionStep(year){
    セクション絞り込み（kt_sec_filter）が有効な場合は件数・出題範囲の両方に適用する */
 function renderSubjectStep(subject){
   currentSubjectStep = subject || null;
-  var el = document.getElementById("subjectGrid"); el.innerHTML="";
+  var el = document.getElementById("subjectGrid"); if(!el) return; el.innerHTML="";
   var secF = currentSecFilter();
   var secSuffix = secF !== "all" ? "（" + secF + "問題だけ）" : "";
   if(!subject){
@@ -4170,85 +4162,375 @@ function renderSubjectStep(subject){
 }
 
 function buildHome(){
-  var yg = document.getElementById("yearGrid"); yg.innerHTML="";
-  YEARS.forEach(function(y){
-    var ylist = QUESTIONS.filter(function(q){return q.year===y;});
-    var b = document.createElement("button"); b.className="pick"; b.type="button";
-    b.innerHTML = '<span class="t">'+y+'</span><span class="m">'+progressText(ylist)+'</span>';
-    b.addEventListener("click", function(){ startQuiz(QUESTIONS.filter(function(q){return q.year===y;}), y+"（年度別）", {kind:"year", year:y, noShuffle:true}); });
-    yg.appendChild(b);
-  });
-  renderSectionStep(null);
-  function subjectGrid(elId, limit, label){
-    var el = document.getElementById(elId); el.innerHTML="";
-    SUBJECTS.forEach(function(s){
-      var all = QUESTIONS.filter(function(q){return q.subject===s;});
-      var b = document.createElement("button"); b.className="pick"; b.type="button";
-      b.innerHTML = '<span class="t" style="font-size:14.5px">'+s+'</span><span class="m">'+(limit? ("ランダム"+Math.min(limit,all.length)+"問・") : "")+progressText(all)+'</span>';
-      b.addEventListener("click", function(){
-        if(limit){ startQuiz(all, s+"（"+label+"）", {kind:"random", sample:limit}); }
-        else { startQuiz(all, s+"（"+label+"）"); }
-      });
-      el.appendChild(b);
-    });
-  }
-  renderSubjectStep(null);
-  initSecFilterUI(function(){ renderSubjectStep(currentSubjectStep); });
-  subjectGrid("subjectRandomGrid", 5, "科目別ランダム");
-
-  document.getElementById("btnRandomAll").onclick = function(){
-    startQuiz(QUESTIONS, "全年度ランダム", {kind:"random", sample:10});
-  };
-  document.getElementById("btnDaily100").onclick = function(){
+  renderScopeCard();
+  var dailyBtn = document.getElementById("btnDaily100");
+  if(dailyBtn) dailyBtn.onclick = function(){
     startQuiz(dailyQuestions(), "今日の100問", {kind:"daily", date:dailyDateStr(), noShuffle:true});
   };
-
-  var THEME_ORDER = {"公衆衛生学":["食中毒・食品衛生","乳肉卵の衛生・食肉検査","人獣共通感染症","家畜伝染病・防疫","疫学・統計","環境衛生","法規","家畜衛生・飼養管理","実験動物学","動物愛護・福祉","公衆衛生行政・総論","獣医療倫理・獣医師の責務","その他"],"微生物学":["細菌学総論","グラム陽性菌","グラム陰性菌","抗酸菌・スピロヘータ等","ウイルス学総論","DNAウイルス","RNAウイルス","真菌","線虫","吸虫","条虫","原虫","節足動物","免疫学","プリオン・その他病原体","その他"],"生理学":["細胞・膜生理","血液・体液","循環器生理","呼吸生理","消化・吸収生理","泌尿器生理","内分泌生理","生殖生理","神経生理","筋生理","感覚生理","代謝・生化学","体温調節・エネルギー代謝","その他"],"病理学":["細胞障害・適応・壊死","循環障害","炎症","免疫病理","腫瘍総論","代謝障害","先天異常・遺伝性疾患","消化器の病理","肝胆膵の病理","呼吸器の病理","循環器の病理","泌尿器の病理","生殖器の病理","神経系の病理","血液・造血器の病理","運動器の病理","皮膚・感覚器の病理","その他"],"内科学":["循環器疾患","呼吸器疾患","消化器疾患","肝胆膵疾患","泌尿器疾患","内分泌・代謝疾患","神経疾患","血液・免疫疾患","感染症","腫瘍","皮膚疾患","眼科疾患","口腔・歯科疾患","運動器疾患","中毒","臨床検査・画像診断","輸液・救急・栄養管理","行動学","その他"],"外科学":["外科総論","麻酔・周術期管理","軟部外科：消化器","軟部外科：泌尿生殖器","軟部外科：呼吸器・胸部","整形外科","神経外科","頭頸部・口腔外科","眼科外科","皮膚外科・腫瘍外科","繁殖学","産業動物の外科","馬の外科","その他"],"薬理毒性学":["薬理総論・薬物動態","自律神経作用薬","全身麻酔薬・局所麻酔薬","鎮痛薬・鎮静薬","中枢神経作用薬","循環器作用薬","血液に作用する薬","呼吸器作用薬","消化器作用薬","利尿薬・泌尿器作用薬","内分泌・代謝作用薬","抗炎症薬","抗菌薬","抗真菌薬・抗ウイルス薬","抗寄生虫薬","抗腫瘍薬","消毒薬","免疫抑制薬・免疫調整薬","毒性学・中毒","その他"],"解剖組織":["骨学","関節・靭帯","筋学","内臓学：消化器","内臓学：呼吸器","内臓学：泌尿生殖器","脈管学（心臓・血管・リンパ）","神経解剖学（中枢）","神経解剖学（末梢・自律）","感覚器","内分泌器官・皮膚","発生学","その他"]};
-  var bySubject = {};
-  QUESTIONS.forEach(function(q){ (bySubject[q.subject]=bySubject[q.subject]||[]).push(q); });
-  var tl = document.getElementById("themeList");
-  function themeOf(q){ return q.theme || "その他"; }
-  function renderThemeSubjects(){
-    tl.innerHTML = "";
-    SUBJECTS.forEach(function(subj){
-      var list = bySubject[subj] || [];
-      if(!list.length) return;
-      var tset = {};
-      list.forEach(function(q){ tset[themeOf(q)] = 1; });
-      var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + subj + '</span><br /><span class="tm">小テーマ ' + Object.keys(tset).length + '件から選べます</span></span><span class="pill">' + progressText(list) + '</span>';
-      b.addEventListener("click", function(){ renderThemeList(subj); });
-      tl.appendChild(b);
-    });
-  }
-  function renderThemeList(subj){
-    tl.innerHTML = "";
-    var back = document.createElement("button"); back.className = "theme-row"; back.type = "button";
-    back.innerHTML = '<span><span class="tt">&larr; 科目を選び直す</span><br /><span class="tm">科目の一覧に戻ります</span></span>';
-    back.addEventListener("click", function(){ renderThemeSubjects(); });
-    tl.appendChild(back);
-    var groups = {};
-    (bySubject[subj] || []).forEach(function(q){ var t = themeOf(q); (groups[t] = groups[t] || []).push(q); });
-    var order = THEME_ORDER[subj] || [];
-    var names = Object.keys(groups).sort(function(a, b){
-      var ia = order.indexOf(a); if(ia < 0) ia = 9999;
-      var ib = order.indexOf(b); if(ib < 0) ib = 9999;
-      return ia - ib;
-    });
-    names.forEach(function(t){
-      var list = groups[t];
-      var yrs = {}; list.forEach(function(q){ yrs[q.year] = 1; });
-      var yrText = YEARS.filter(function(y){ return yrs[y]; }).join("・");
-      var b = document.createElement("button"); b.className = "theme-row"; b.type = "button";
-      b.innerHTML = '<span><span class="tt">' + t + (hasPaw(pawKeyTheme(subj, t)) ? ' 🐾' : '') + '</span><br /><span class="tm">' + subj + ' ／ ' + yrText + '</span></span><span class="pill">' + progressText(list) + '</span>';
-      b.addEventListener("click", function(){ startQuiz(list, "類題：" + subj + "／" + t, {kind:"theme", subject:subj, theme:t}); });
-      tl.appendChild(b);
-    });
-  }
-  renderThemeSubjects();
-  buildWrong();
   buildReview();
   renderSrsBanner();
+  updateFilterNote();
+}
+
+/* ================= 出題範囲カード（2026-12-31 UI再設計） =================
+   旧モード（本番形式／年度別／必須・A・B・C・D別／教科別／分野別／ランダム／
+   間違えた問題だけ）と絞り込みカードを1枚に一本化した。
+   条件は kt_scope に記憶する。旧キー kt_filter / kt_sec_filter も併せて更新し、
+   旧版端末との同期互換を保つ（kt_scope は同期対象、旧版は未知キーを無視する）。
+   本番形式は制限時間の選択として吸収し、エンジン（f3StartExam）は無変更。 */
+var SCOPE_SECTIONS = ["必須", "A", "B", "C", "D"];
+var scopeSubjectOpen = false;
+var scopeThemeOpen = false;
+function scopeDefault(){
+  return { target:"all", year:"all", section:"all", subject:"all", theme:"all", order:"seq", count:0, exam:false };
+}
+function loadScope(){
+  var d = scopeDefault();
+  var raw = null;
+  try{ raw = JSON.parse(lsGet("kt_scope") || "null"); }catch(e){}
+  if(!raw || typeof raw !== "object"){
+    /* 初回は旧キーから移行 */
+    d.target = currentFilter();
+    d.section = currentSecFilter();
+    saveScope(d);
+    return d;
+  }
+  if(["all","unseen","wrong","seen"].indexOf(raw.target) >= 0) d.target = raw.target;
+  if(raw.year === "all" || YEARS.indexOf(raw.year) >= 0) d.year = raw.year;
+  if(raw.section === "all" || SCOPE_SECTIONS.indexOf(raw.section) >= 0) d.section = raw.section;
+  if(raw.subject === "all" || SUBJECTS.indexOf(raw.subject) >= 0) d.subject = raw.subject;
+  if(typeof raw.theme === "string" && raw.theme) d.theme = raw.theme;
+  if(d.subject === "all") d.theme = "all";
+  if(raw.order === "random" || raw.order === "seq") d.order = raw.order;
+  if([0,10,20,50].indexOf(raw.count) >= 0) d.count = raw.count;
+  d.exam = !!raw.exam && d.year !== "all";
+  if(d.exam){ d.target = "all"; d.section = "all"; d.subject = "all"; d.theme = "all"; d.order = "seq"; }
+  return d;
+}
+function saveScope(s){
+  lsSet("kt_scope", JSON.stringify(s));
+  lsSet("kt_filter", (s.target === "seen" || s.target === "unseen") ? s.target : "all");
+  lsSet("kt_sec_filter", s.section || "all");
+}
+function scopePool(s){
+  var seen = loadSeen();
+  var wrongSet = {};
+  if(s.target === "wrong") loadWrong().forEach(function(id){ wrongSet[id] = 1; });
+  var pool = QUESTIONS.filter(function(q){
+    if(s.year !== "all" && q.year !== s.year) return false;
+    if(s.section !== "all" && q.section !== s.section) return false;
+    if(s.subject !== "all" && q.subject !== s.subject) return false;
+    if(s.subject !== "all" && s.theme !== "all" && (q.theme || "その他") !== s.theme) return false;
+    if(s.target === "seen" && !((seen[q.id] || 0) > 0)) return false;
+    if(s.target === "unseen" && ((seen[q.id] || 0) > 0)) return false;
+    if(s.target === "wrong" && !wrongSet[q.id]) return false;
+    return true;
+  });
+  /* 連問ブロックを割らない：相方が範囲外でも一緒に含める（順番通りの並びで） */
+  pool = completeBlocks(pool, QUESTIONS);
+  var secOrd = { "必須":0, "A":1, "B":2, "C":3, "D":4 };
+  pool.sort(function(a, b){
+    var ya = parseInt(String(a.year).replace(/[^0-9]/g, ""), 10) || 0;
+    var yb = parseInt(String(b.year).replace(/[^0-9]/g, ""), 10) || 0;
+    if(ya !== yb) return yb - ya;
+    var d = (secOrd[a.section] || 0) - (secOrd[b.section] || 0);
+    if(d !== 0) return d;
+    return a.qnum - b.qnum;
+  });
+  return pool;
+}
+function scopeThemes(subject){
+  var set = {};
+  QUESTIONS.forEach(function(q){ if(q.subject === subject) set[q.theme || "その他"] = 1; });
+  return Object.keys(set);
+}
+function scopeLabel(s){
+  var parts = [];
+  if(s.exam) return "本番形式（" + s.year + "）";
+  if(s.year !== "all") parts.push(s.year);
+  if(s.section !== "all") parts.push(s.section === "必須" ? "必須" : s.section + "問題");
+  if(s.subject !== "all") parts.push(s.subject + (s.theme !== "all" ? "／" + s.theme : ""));
+  if(s.target === "wrong") parts.push("間違えた問題だけ");
+  else if(s.target === "unseen") parts.push("解いたことのない問題だけ");
+  else if(s.target === "seen") parts.push("解いたことのある問題だけ");
+  if(!parts.length) parts.push("全問題");
+  return parts.join("・") + "（" + (s.order === "random" ? "ランダム" + (s.count ? s.count + "問" : "") : "順番通り") + "）";
+}
+function renderScopeCard(){
+  var body = document.getElementById("scopeBody");
+  if(!body) return;
+  var s = loadScope();
+  var pool = s.exam ? QUESTIONS.filter(function(q){ return q.year === s.year; }) : scopePool(s);
+  var wrongN = wrongQuestions(null).length;
+  function chipRow(label, items, cur, key, disabled, scroll){
+    var h = '<div class="scope-row"><p class="scope-label">' + label + '</p><div class="scope-chips' + (scroll ? " scroll" : "") + '" role="group" aria-label="' + label + '">';
+    items.forEach(function(it){
+      h += '<button type="button" data-scope-key="' + key + '" data-scope-val="' + escapeHtml(String(it.v)) + '" aria-pressed="' + (String(cur) === String(it.v) ? "true" : "false") + '"' + (disabled ? " disabled" : "") + '>' + escapeHtml(it.t) + '</button>';
+    });
+    return h + '</div></div>';
+  }
+  var html = "";
+  html += chipRow("対象", [
+    { v:"all", t:"すべて" },
+    { v:"unseen", t:"解いたことのない" },
+    { v:"wrong", t:"間違えた問題だけ（" + wrongN + "問）" },
+    { v:"seen", t:"解いたことのある" }
+  ], s.target, "target", s.exam, false);
+  var yearItems = [{ v:"all", t:"全年度" }].concat(YEARS.map(function(y){ return { v:y, t:y }; }));
+  html += chipRow("年度", yearItems, s.year, "year", false, true);
+  html += chipRow("必須・A・B・C・D",
+    [{ v:"all", t:"すべて" }].concat(SCOPE_SECTIONS.map(function(x){ return { v:x, t:x }; })),
+    s.section, "section", s.exam, false);
+  /* 科目・分野：畳んで1行、タップで19科目グリッド */
+  var subjLabel = s.subject === "all" ? "すべての科目" : s.subject + (s.theme !== "all" ? "／" + s.theme : "");
+  var subjPool = s.subject === "all" ? QUESTIONS : QUESTIONS.filter(function(q){
+    return q.subject === s.subject && (s.theme === "all" || (q.theme || "その他") === s.theme);
+  });
+  html += '<div class="scope-row"><p class="scope-label">科目・分野</p>'
+    + '<button type="button" class="scope-subject-toggle" id="scopeSubjectToggle" aria-expanded="' + (scopeSubjectOpen ? "true" : "false") + '"' + (s.exam ? " disabled" : "") + '>'
+    + '<span>' + escapeHtml(subjLabel) + ' ' + (scopeSubjectOpen ? "▾" : "▸") + '</span>'
+    + '<span class="m">' + progressText(subjPool) + '</span></button>';
+  if(scopeSubjectOpen && !s.exam){
+    html += '<div class="scope-grid">';
+    html += '<button type="button" data-scope-key="subject" data-scope-val="all" aria-pressed="' + (s.subject === "all" ? "true" : "false") + '"><span class="t">すべての科目</span><span class="m">' + progressText(QUESTIONS) + '</span></button>';
+    SUBJECTS.forEach(function(sub){
+      var list = QUESTIONS.filter(function(q){ return q.subject === sub; });
+      html += '<button type="button" data-scope-key="subject" data-scope-val="' + escapeHtml(sub) + '" aria-pressed="' + (s.subject === sub ? "true" : "false") + '"><span class="t">' + escapeHtml(sub) + '</span><span class="m">' + progressText(list) + '</span></button>';
+    });
+    html += '</div>';
+    if(s.subject !== "all"){
+      var themes = scopeThemes(s.subject);
+      html += '<div class="scope-chips" role="group" aria-label="分野" style="margin-top:10px">';
+      html += '<button type="button" data-scope-key="theme" data-scope-val="all" aria-pressed="' + (s.theme === "all" ? "true" : "false") + '">すべての分野</button>';
+      themes.forEach(function(t){
+        var list = QUESTIONS.filter(function(q){ return q.subject === s.subject && (q.theme || "その他") === t; });
+        var paw = hasPaw(pawKeyTheme(s.subject, t)) ? " 🐾" : "";
+        html += '<button type="button" data-scope-key="theme" data-scope-val="' + escapeHtml(t) + '" aria-pressed="' + (s.theme === t ? "true" : "false") + '">' + escapeHtml(t) + paw + '（' + list.length + '問）</button>';
+      });
+      html += '</div>';
+    }
+  }
+  html += '</div>';
+  html += chipRow("出し方", [
+    { v:"seq", t:"順番通り" },
+    { v:"random", t:"ランダム" }
+  ], s.order, "order", s.exam, false);
+  if(s.order === "random" && !s.exam){
+    html += chipRow("問数", [
+      { v:0, t:"全部" }, { v:10, t:"10問" }, { v:20, t:"20問" }, { v:50, t:"50問" }
+    ], s.count, "count", false, false);
+  }
+  html += chipRow("制限時間", [
+    { v:"none", t:"なし" },
+    { v:"exam", t:"本番形式" }
+  ], s.exam ? "exam" : "none", "exam", false, false);
+  if(s.exam){
+    var mins = (typeof f3ExamMinutes === "function") ? f3ExamMinutes(pool) : 0;
+    html += '<p class="scope-note">本番形式は年度を選ぶと、その年度の全問をセクションごとの制限時間（必須50分・A〜D各120分）で解きます。対象・必須・A・B・C・D・科目・出し方は固定されます。ほかの条件を変えると制限時間は「なし」に戻ります。</p>';
+    html += '<p class="scope-summary">' + escapeHtml(s.year) + '・本番形式：' + pool.length + '問（' + progressText(pool) + '）／制限時間 合計' + mins + '分（セクションごと）</p>';
+    html += '<button type="button" class="btn scope-start" id="scopeStart">本番形式をはじめる</button>';
+  } else {
+    var startN = (s.order === "random" && s.count) ? Math.min(s.count, pool.length) : pool.length;
+    html += '<p class="scope-summary">' + escapeHtml(scopeLabel(s)) + '：' + pool.length + '問（' + progressText(pool) + '）'
+      + (startN !== pool.length ? '／今回はランダムに' + startN + '問' : '') + '</p>';
+    if(!pool.length){
+      html += '<p class="scope-note">この条件の問題はありません。条件を変えてください。</p>';
+    }
+    html += '<button type="button" class="btn scope-start" id="scopeStart"' + (pool.length ? "" : " disabled") + '>この範囲で解く（' + startN + '問）</button>';
+  }
+  body.innerHTML = html;
+  var toggle = document.getElementById("scopeSubjectToggle");
+  if(toggle) toggle.addEventListener("click", function(){ scopeSubjectOpen = !scopeSubjectOpen; renderScopeCard(); });
+  body.querySelectorAll("[data-scope-key]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var key = b.getAttribute("data-scope-key");
+      var val = b.getAttribute("data-scope-val");
+      var cur = loadScope();
+      if(key === "exam"){
+        if(val === "exam"){
+          if(cur.year === "all"){
+            /* 本番形式には年度が要る：いちばん新しい年度を仮選択 */
+            cur.year = YEARS[0];
+          }
+          cur.exam = true;
+          cur.target = "all"; cur.section = "all"; cur.subject = "all"; cur.theme = "all"; cur.order = "seq";
+        } else {
+          cur.exam = false;
+        }
+      } else if(key === "count"){
+        cur.count = parseInt(val, 10) || 0;
+      } else if(key === "subject"){
+        cur.subject = val;
+        cur.theme = "all";
+        if(cur.exam) cur.exam = false;
+      } else if(key === "theme"){
+        cur.theme = val;
+        if(cur.exam) cur.exam = false;
+      } else {
+        cur[key] = val;
+        if(key !== "year" && cur.exam) cur.exam = false;
+        if(key === "year" && val === "all") cur.exam = false;
+      }
+      saveScope(cur);
+      renderScopeCard();
+      updateFilterNote();
+    });
+  });
+  var startBtn = document.getElementById("scopeStart");
+  if(startBtn) startBtn.addEventListener("click", function(){
+    var cur = loadScope();
+    if(cur.exam){
+      if(cur.year === "all") return;
+      f3StartExam(cur.year);
+      return;
+    }
+    var list = scopePool(cur);
+    if(!list.length) return;
+    var meta = {
+      kind: cur.target === "wrong" ? "wrong" : "scope",
+      target: cur.target,
+      year: cur.year !== "all" ? cur.year : null,
+      section: cur.section !== "all" ? cur.section : null,
+      subject: cur.subject !== "all" ? cur.subject : null,
+      theme: (cur.subject !== "all" && cur.theme !== "all") ? cur.theme : null,
+      scopeApplied: true
+    };
+    if(cur.order === "seq") meta.noShuffle = true;
+    else if(cur.count) meta.sample = cur.count;
+    startQuiz(list, scopeLabel(cur), meta);
+  });
+}
+
+/* ================= 日別履歴（kt_daily、2026-12-31追加） =================
+   {"YYYY-MM-DD": {answered, correct, points, fresh}} を今日から記録する。
+   勉強時間は既存 kt_study.days を使う。保持90日。
+   points = その日に新しく獲得した動物ポイント、fresh = 初めて解いた問題数。 */
+function loadDaily(){
+  try{
+    var d = JSON.parse(lsGet("kt_daily") || "{}");
+    return (d && typeof d === "object" && !Array.isArray(d)) ? d : {};
+  }catch(e){ return {}; }
+}
+function saveDaily(d){
+  var keys = Object.keys(d).sort();
+  while(keys.length > 90){ delete d[keys.shift()]; }
+  lsSet("kt_daily", JSON.stringify(d));
+}
+function recordDaily(q, correct, cowEarned){
+  try{
+    var d = loadDaily();
+    var k = studyTodayKey();
+    var e = d[k] || { answered:0, correct:0, points:0, fresh:0 };
+    e.answered++;
+    if(correct) e.correct++;
+    if(cowEarned) e.points++;
+    if(seenCount(q.id) <= 1) e.fresh++;
+    d[k] = e;
+    saveDaily(d);
+  }catch(err){}
+}
+function reviseDaily(q, oldCorrect, correct, pointsDelta){
+  try{
+    if(oldCorrect === correct && !pointsDelta) return;
+    var d = loadDaily();
+    var k = studyTodayKey();
+    var e = d[k];
+    if(!e) return; /* 記録開始前の回答変更は数えない */
+    if(oldCorrect && !correct) e.correct = Math.max(0, e.correct - 1);
+    if(!oldCorrect && correct) e.correct++;
+    e.points = Math.max(0, (e.points || 0) + (pointsDelta || 0));
+    d[k] = e;
+    saveDaily(d);
+  }catch(err){}
+}
+function dailyDateKey(offsetDays){
+  var n = new Date();
+  n.setDate(n.getDate() + offsetDays);
+  function p(x){ return (x < 10 ? "0" : "") + x; }
+  return n.getFullYear() + "-" + p(n.getMonth() + 1) + "-" + p(n.getDate());
+}
+function renderDailyHistory(){
+  var body = document.getElementById("dailyBody");
+  if(!body) return;
+  var daily = loadDaily();
+  var study = loadStudy();
+  var st = petState();
+  var pet = PET_ANIMALS[st.animal];
+  var inStage = st.total - st.animal * 330 - (st.stage - 1) * 30;
+  var toNext = 30 - inStage;
+  var isLast = st.animal >= PET_ANIMALS.length - 1 && st.stage >= 11;
+  var html = '<p class="daily-head-pet">' + escapeHtml(pet.name) + '（段階 ' + st.stage + '／11）・' + st.total + 'ポイント</p>'
+    + '<p class="daily-head-sub">' + (isLast ? "全動物卒業まであと " + Math.max(0, 3960 - st.total) + "ポイント" : "次の段階まであと " + toNext + "ポイント") + '</p>';
+  var rows = [];
+  var week = { answered:0, correct:0, points:0, fresh:0, sec:0, recordedDays:0 };
+  var maxAnswered = 0;
+  for(var i = 6; i >= 0; i--){
+    var key = dailyDateKey(-i);
+    var e = daily[key] || null;
+    var sec = (study.days && study.days[key]) || 0;
+    rows.push({ key:key, e:e, sec:sec });
+    week.sec += sec;
+    if(e){
+      week.answered += e.answered || 0;
+      week.correct += e.correct || 0;
+      week.points += e.points || 0;
+      week.fresh += e.fresh || 0;
+      week.recordedDays++;
+      if((e.answered || 0) > maxAnswered) maxAnswered = e.answered || 0;
+    }
+  }
+  if(week.recordedDays){
+    var weekRate = week.answered ? Math.round(week.correct / week.answered * 100) : null;
+    html += '<p class="daily-week">この1週間：' + week.answered + '問（正解 ' + week.correct + '問'
+      + (weekRate !== null ? '・正答率 ' + weekRate + '%' : '')
+      + '）／ +' + week.points + 'ポイント／ 初めて解いた ' + week.fresh + '問／ 勉強時間 ' + fmtStudyDuration(week.sec) + '</p>';
+  } else {
+    html += '<p class="daily-week">この1週間の勉強時間：' + fmtStudyDuration(week.sec) + '</p>';
+  }
+  var youbi = ["日", "月", "火", "水", "木", "金", "土"];
+  rows.forEach(function(r){
+    var parts = r.key.split("-");
+    var dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    var dateLabel = parseInt(parts[1], 10) + "/" + parseInt(parts[2], 10) + "（" + youbi[dt.getDay()] + "）";
+    html += '<div class="daily-row"><div class="daily-row-top"><span class="daily-date">' + dateLabel + '</span>';
+    if(r.e){
+      var rate = r.e.answered ? Math.round(r.e.correct / r.e.answered * 100) : null;
+      html += '<span>' + r.e.answered + '問</span>'
+        + '<span>正解 ' + r.e.correct + '問</span>'
+        + (rate !== null ? '<span class="daily-rate">正答率 ' + rate + '%</span>' : '')
+        + '<span>+' + (r.e.points || 0) + 'ポイント</span>'
+        + '<span>勉強 ' + fmtStudyDuration(r.sec) + '</span></div>'
+        + '<div class="daily-bar"><i style="width:' + (maxAnswered ? Math.round((r.e.answered || 0) / maxAnswered * 100) : 0) + '%"></i></div>';
+    } else {
+      html += '<span class="daily-pre">記録開始前</span>'
+        + '<span>勉強 ' + fmtStudyDuration(r.sec) + '</span></div>';
+    }
+    html += '</div>';
+  });
+  html += '<p class="daily-note">解いた問数・正解・正答率・ポイントの記録は今日から始まります。記録開始前の日は勉強時間だけ表示します（正答率は出しません）。</p>';
+  body.innerHTML = html;
+}
+function initDailyHistory(){
+  var sec = document.getElementById("cowSec");
+  var modal = document.getElementById("dailyModal");
+  if(!sec || !modal || (sec.dataset && sec.dataset.dailyBound)) return;
+  if(sec.dataset) sec.dataset.dailyBound = "1";
+  function open(){ renderDailyHistory(); modal.classList.add("show"); }
+  sec.addEventListener("click", open);
+  sec.addEventListener("keydown", function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } });
+  var close = document.getElementById("btnDailyClose");
+  if(close) close.addEventListener("click", function(){ modal.classList.remove("show"); });
+  modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
+}
+function initSyncModal(){
+  var btn = document.getElementById("btnSyncOpen");
+  var modal = document.getElementById("syncModal");
+  if(!btn || !modal || (btn.dataset && btn.dataset.syncBound)) return;
+  if(btn.dataset) btn.dataset.syncBound = "1";
+  btn.addEventListener("click", function(){ modal.classList.add("show"); });
+  var close = document.getElementById("btnSyncClose");
+  if(close) close.addEventListener("click", function(){ modal.classList.remove("show"); });
+  modal.addEventListener("click", function(e){ if(e.target === modal) modal.classList.remove("show"); });
 }
 
 /* ================= 演習 ================= */
@@ -4306,7 +4588,7 @@ function startQuizNow(list, label, meta){
   var f = currentFilter();
   var pool = list.slice();
   var suffix = "";
-  if(f !== "all" && pool.length > 1 && !(meta && (meta.kind === "srs" || meta.kind === "search"))){
+  if(f !== "all" && pool.length > 1 && !(meta && (meta.kind === "srs" || meta.kind === "search" || meta.scopeApplied))){
     pool = applySeenFilter(pool);
     if(pool.length){
       if(meta && meta.kind === "daily"){
@@ -4676,7 +4958,8 @@ function answer(picked){
   recordCumStats(q, correct);
   recordSeen(q.id);
   updateWrong(q.id, correct);
-  updateCow(q.id, correct);
+  var cowEarned2 = updateCow(q.id, correct);
+  recordDaily(q, correct, cowEarned2);
   var srsInfo = srsOnAnswer(q.id, correct);
   session.answers.push({ subject:q.subject, correct:correct, id:q.id, picked:pickedArr.slice() });
   session.lastAnswer = { picked:pickedArr, correct:correct };
@@ -5657,7 +5940,7 @@ function flushInterrupted(){
 function sendPendingReport(completed){
   if(!session || !session.answers) return;
   /* 見直し・間違えた問題だけ・SRS復習は復習扱いとして成績送信しない */
-  if(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs")){
+  if(session.meta && (session.meta.kind==="review" || session.meta.kind==="wrong" || session.meta.kind==="srs" || session.meta.target==="wrong")){
     session.reportedCount = session.answers.length;
     session.reported = true;
     return;
@@ -6136,7 +6419,8 @@ function f3FinishExam(timeout){
     recordCumStats(q, correct);
     recordSeen(q.id);
     updateWrong(q.id, correct);
-    updateCow(q.id, correct);
+    var cowEarned3 = updateCow(q.id, correct);
+    recordDaily(q, correct, cowEarned3);
     srsOnAnswer(q.id, correct);
   });
   for(var li = logEntries.length - 1; li >= 0; li--) answerLog.unshift(logEntries[li]);
@@ -6288,7 +6572,7 @@ try{ f3Init(); }catch(e){}
      含まない応答を見て同期だけを静かに無効化する。通常の
      成績送信・無効化チェックには一切影響しない。
    ================================================================ */
-var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sec_filter","kt_sync_merged","kt_freenote"];
+var SYNC_KEYS = ["kt_name","kt_stats","kt_cow","kt_paw","kt_eval","kt_srs","kt_launch","kt_memos","kt_highlights","kt_seen","kt_wrong","kt_study","kt_year_scores","kt_flags","kt_progress","kt_filter","kt_sec_filter","kt_sync_merged","kt_freenote","kt_scope","kt_daily"];
 var syncUnsupported = false;
 var syncBusy = false;
 var syncPushTimer = null;
@@ -6345,8 +6629,8 @@ function syncApplyData(data, updatedAt){
   SYNC_KEYS.forEach(function(k){
     try{
       if(data && Object.prototype.hasOwnProperty.call(data, k)) lsSet(k, data[k]);
-      /* 自由ノートは旧版端末のスナップショットにキーが無いだけでも消さない（次回pushで送り返す） */
-      else if(k !== "kt_freenote") localStorage.removeItem(k);
+      /* 自由ノート・出題範囲・日別履歴は旧版端末のスナップショットにキーが無いだけでも消さない（次回pushで送り返す） */
+      else if(k !== "kt_freenote" && k !== "kt_scope" && k !== "kt_daily") localStorage.removeItem(k);
     }catch(e){}
   });
   lsSet("kt_sync_lmt", stamp);
@@ -6482,8 +6766,26 @@ function syncMergeSnapshots(localSnap, remoteSnap, opts){
     var mergedDeleted = Object.keys(delMap).map(function(id){ return { id: id, at: delMap[id] }; }).slice(-100);
     out["kt_freenote"] = JSON.stringify({ entries: mergedEntries, deleted: mergedDeleted, updatedAt: new Date().toISOString() });
   }
+  /* 日別履歴：引き継ぎ合算時は日別に合算、それ以外は日別に大きい方（新しい状態）を採用 */
+  if(has(localSnap, "kt_daily") || has(remoteSnap, "kt_daily")){
+    var Ldy = syncParseObj(localSnap["kt_daily"]), Rdy = syncParseObj(remoteSnap["kt_daily"]);
+    var dy = {};
+    [Ldy, Rdy].forEach(function(srcD){
+      Object.keys(srcD).forEach(function(day){
+        var e = srcD[day] || {};
+        if(!dy[day]) dy[day] = { answered:0, correct:0, points:0, fresh:0 };
+        ["answered", "correct", "points", "fresh"].forEach(function(f){
+          var v = (typeof e[f] === "number") ? e[f] : 0;
+          dy[day][f] = opts.additive ? dy[day][f] + v : Math.max(dy[day][f], v);
+        });
+      });
+    });
+    var dyKeys = Object.keys(dy).sort();
+    while(dyKeys.length > 90){ delete dy[dyKeys.shift()]; }
+    out["kt_daily"] = JSON.stringify(dy);
+  }
   /* 進行中セッションと絞り込み設定は、この端末側を優先（無ければサーバー側） */
-  ["kt_progress", "kt_filter"].forEach(function(k){
+  ["kt_progress", "kt_filter", "kt_scope"].forEach(function(k){
     if(has(localSnap, k)) out[k] = localSnap[k];
     else if(has(remoteSnap, k)) out[k] = remoteSnap[k];
   });
@@ -6660,6 +6962,8 @@ try{ initStudy(); }catch(e){}
 try{ initMaterials(); }catch(e){}
 try{ initFreeNote(); }catch(e){}
 try{ renderCow(); }catch(e){}
+try{ initDailyHistory(); }catch(e){}
+try{ initSyncModal(); }catch(e){}
 
 /* ============ アップデートお知らせ ============
    アップデート後の最初の起動時だけ、お知らせをモーダル表示する。
