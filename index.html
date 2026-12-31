@@ -7167,7 +7167,7 @@ function ktPoolPump(){
                   function(e){ ktPoolActive--; job.reject(e); ktPoolPump(); });
   }
 }
-var KT_SPLIT_YEARS = {"68":2,"73":2};
+var KT_SPLIT_YEARS = {"68":2,"72":2,"73":2};
 function ktLoadYear(yy){
   return ktPooled(function(){
     var parts = KT_SPLIT_YEARS[yy] || 1, jobs = [];
