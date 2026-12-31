@@ -423,6 +423,7 @@
   .scope-chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
   .scope-chips button:disabled{opacity:.45;cursor:default}
   .scope-chips button:focus-visible{outline:3px solid #8FC4B8;outline-offset:2px}
+  .scope-chips button .m{display:block;font-size:11px;font-weight:700;opacity:.75;margin-top:1px}
   .scope-subject-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card-2);color:var(--ink);border-radius:12px;padding:11px 14px;min-height:48px;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;margin-top:7px}
   .scope-subject-toggle:disabled{opacity:.45;cursor:default}
   .scope-subject-toggle .m{font-size:12px;color:var(--ink-2);font-weight:700}
@@ -4267,7 +4268,7 @@ function renderScopeCard(){
   function chipRow(label, items, cur, key, disabled, scroll){
     var h = '<div class="scope-row"><p class="scope-label">' + label + '</p><div class="scope-chips' + (scroll ? " scroll" : "") + '" role="group" aria-label="' + label + '">';
     items.forEach(function(it){
-      h += '<button type="button" data-scope-key="' + key + '" data-scope-val="' + escapeHtml(String(it.v)) + '" aria-pressed="' + (String(cur) === String(it.v) ? "true" : "false") + '"' + (disabled ? " disabled" : "") + '>' + escapeHtml(it.t) + '</button>';
+      h += '<button type="button" data-scope-key="' + key + '" data-scope-val="' + escapeHtml(String(it.v)) + '" aria-pressed="' + (String(cur) === String(it.v) ? "true" : "false") + '"' + (disabled ? " disabled" : "") + '>' + escapeHtml(it.t) + (it.m ? '<span class="m">' + escapeHtml(it.m) + '</span>' : '') + '</button>';
     });
     return h + '</div></div>';
   }
@@ -4280,13 +4281,17 @@ function renderScopeCard(){
   ], s.target, "target", s.exam, false);
   var yearItems = [{ v:"all", t:"全年度" }].concat(YEARS.map(function(y){ return { v:y, t:y }; }));
   html += chipRow("年度", yearItems, s.year, "year", false, true);
+  var secBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
   html += chipRow("必須・A・B・C・D",
-    [{ v:"all", t:"すべて" }].concat(SCOPE_SECTIONS.map(function(x){ return { v:x, t:x }; })),
+    [{ v:"all", t:"すべて", m:progressText(secBase) }].concat(SCOPE_SECTIONS.map(function(x){
+      return { v:x, t:x, m:progressText(secBase.filter(function(q){ return q.section === x; })) };
+    })),
     s.section, "section", s.exam, false);
   /* 科目・分野：畳んで1行、タップで19科目グリッド */
   var subjLabel = s.subject === "all" ? "すべての科目" : s.subject + (s.theme !== "all" ? "／" + s.theme : "");
-  var subjPool = s.subject === "all" ? QUESTIONS : QUESTIONS.filter(function(q){
-    return q.subject === s.subject && (s.theme === "all" || (q.theme || "その他") === s.theme);
+  var yearBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
+  var subjPool = yearBase.filter(function(q){
+    return (s.subject === "all" || q.subject === s.subject) && (s.theme === "all" || (q.theme || "その他") === s.theme);
   });
   html += '<div class="scope-row"><p class="scope-label">科目・分野</p>'
     + '<button type="button" class="scope-subject-toggle" id="scopeSubjectToggle" aria-expanded="' + (scopeSubjectOpen ? "true" : "false") + '"' + (s.exam ? " disabled" : "") + '>'
@@ -4294,20 +4299,20 @@ function renderScopeCard(){
     + '<span class="m">' + progressText(subjPool) + '</span></button>';
   if(scopeSubjectOpen && !s.exam){
     html += '<div class="scope-grid">';
-    html += '<button type="button" data-scope-key="subject" data-scope-val="all" aria-pressed="' + (s.subject === "all" ? "true" : "false") + '"><span class="t">すべての科目</span><span class="m">' + progressText(QUESTIONS) + '</span></button>';
+    html += '<button type="button" data-scope-key="subject" data-scope-val="all" aria-pressed="' + (s.subject === "all" ? "true" : "false") + '"><span class="t">すべての科目</span><span class="m">' + progressText(yearBase) + '</span></button>';
     SUBJECTS.forEach(function(sub){
-      var list = QUESTIONS.filter(function(q){ return q.subject === sub; });
+      var list = yearBase.filter(function(q){ return q.subject === sub; });
       html += '<button type="button" data-scope-key="subject" data-scope-val="' + escapeHtml(sub) + '" aria-pressed="' + (s.subject === sub ? "true" : "false") + '"><span class="t">' + escapeHtml(sub) + '</span><span class="m">' + progressText(list) + '</span></button>';
     });
     html += '</div>';
     if(s.subject !== "all"){
       var themes = scopeThemes(s.subject);
       html += '<div class="scope-chips" role="group" aria-label="分野" style="margin-top:10px">';
-      html += '<button type="button" data-scope-key="theme" data-scope-val="all" aria-pressed="' + (s.theme === "all" ? "true" : "false") + '">すべての分野</button>';
+      html += '<button type="button" data-scope-key="theme" data-scope-val="all" aria-pressed="' + (s.theme === "all" ? "true" : "false") + '">すべての分野<span class="m">' + progressText(yearBase.filter(function(q){ return q.subject === s.subject; })) + '</span></button>';
       themes.forEach(function(t){
-        var list = QUESTIONS.filter(function(q){ return q.subject === s.subject && (q.theme || "その他") === t; });
+        var list = yearBase.filter(function(q){ return q.subject === s.subject && (q.theme || "その他") === t; });
         var paw = hasPaw(pawKeyTheme(s.subject, t)) ? " 🐾" : "";
-        html += '<button type="button" data-scope-key="theme" data-scope-val="' + escapeHtml(t) + '" aria-pressed="' + (s.theme === t ? "true" : "false") + '">' + escapeHtml(t) + paw + '（' + list.length + '問）</button>';
+        html += '<button type="button" data-scope-key="theme" data-scope-val="' + escapeHtml(t) + '" aria-pressed="' + (s.theme === t ? "true" : "false") + '">' + escapeHtml(t) + paw + '<span class="m">' + progressText(list) + '</span></button>';
       });
       html += '</div>';
     }
