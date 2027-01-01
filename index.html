@@ -2339,7 +2339,14 @@ function renderCow(){
 }
 
 /* ================= 解いた回数（既出）の記録（問題ごとに端末内へ保存： kt_seen = {問題ID: 回答した回数}） ================= */
-function loadSeen(){ try{ return JSON.parse(lsGet("kt_seen") || "{}"); }catch(e){ return {}; } }
+var _seenRawCache = null, _seenObjCache = null;
+function loadSeen(){
+  var raw = lsGet("kt_seen") || "{}";
+  if(raw === _seenRawCache && _seenObjCache) return _seenObjCache;
+  try{ _seenObjCache = JSON.parse(raw); }catch(e){ _seenObjCache = {}; }
+  _seenRawCache = raw;
+  return _seenObjCache;
+}
 function seenCount(id){ return loadSeen()[id] || 0; }
 function recordSeen(id){
   var s = loadSeen();
@@ -2356,6 +2363,51 @@ function progressText(list){
   var s = loadSeen(), done = 0;
   list.forEach(function(q){ if((s[q.id] || 0) > 0) done++; });
   return '解いた ' + done + '／' + list.length + '問（' + Math.round(done / list.length * 100) + '%）';
+}
+/* 進捗集計キャッシュ：年度×セクション／年度×科目／年度×科目×分野を1回で数える */
+var _progAgg = null, _progAggKey = null;
+function progressAgg(){
+  var raw = lsGet("kt_seen") || "{}";
+  var key = QUESTIONS.length + "|" + raw;
+  if(_progAgg && _progAggKey === key) return _progAgg;
+  var seen = loadSeen();
+  var agg = {};
+  function bump(k, done){
+    var e = agg[k] || (agg[k] = { n:0, done:0 });
+    e.n++; if(done) e.done++;
+  }
+  QUESTIONS.forEach(function(q){
+    var done = (seen[q.id] || 0) > 0;
+    var theme = q.theme || "その他";
+    bump("all", done);
+    bump("y\u0001" + q.year, done);
+    bump("ys\u0001" + q.year + "\u0001" + q.section, done);
+    bump("s\u0001" + q.section, done);
+    bump("u\u0001" + q.subject, done);
+    bump("yu\u0001" + q.year + "\u0001" + q.subject, done);
+    bump("ut\u0001" + q.subject + "\u0001" + theme, done);
+    bump("yut\u0001" + q.year + "\u0001" + q.subject + "\u0001" + theme, done);
+  });
+  _progAgg = agg; _progAggKey = key;
+  return agg;
+}
+function progressAggText(key){
+  var e = progressAgg()[key];
+  if(!e || !e.n) return '全0問';
+  return '解いた ' + e.done + '／' + e.n + '問（' + Math.round(e.done / e.n * 100) + '%）';
+}
+/* 年度指定を反映したキーで進捗文字列を返す（year="all" なら全年度） */
+function progressYearText(year, kind, a, b){
+  if(year === "all"){
+    if(kind === "total") return progressAggText("all");
+    if(kind === "section") return progressAggText("s\u0001" + a);
+    if(kind === "subject") return progressAggText("u\u0001" + a);
+    return progressAggText("ut\u0001" + a + "\u0001" + b);
+  }
+  if(kind === "total") return progressAggText("y\u0001" + year);
+  if(kind === "section") return progressAggText("ys\u0001" + year + "\u0001" + a);
+  if(kind === "subject") return progressAggText("yu\u0001" + year + "\u0001" + a);
+  return progressAggText("yut\u0001" + year + "\u0001" + a + "\u0001" + b);
 }
 
 /* ================= 出題範囲の絞り込み（すべての解き方に適用。選択は端末内に保存： kt_filter） ================= */
@@ -4216,7 +4268,11 @@ function saveScope(s){
   lsSet("kt_filter", (s.target === "seen" || s.target === "unseen") ? s.target : "all");
   lsSet("kt_sec_filter", s.section || "all");
 }
+var _scopePoolCache = null, _scopePoolKey = null;
 function scopePool(s){
+  var cacheKey = JSON.stringify(s) + "|" + QUESTIONS.length + "|" +
+    (lsGet("kt_seen") || "") + "|" + (lsGet("kt_wrong") || "");
+  if(_scopePoolCache && _scopePoolKey === cacheKey) return _scopePoolCache.slice();
   var seen = loadSeen();
   var wrongSet = {};
   if(s.target === "wrong") loadWrong().forEach(function(id){ wrongSet[id] = 1; });
@@ -4241,12 +4297,16 @@ function scopePool(s){
     if(d !== 0) return d;
     return a.qnum - b.qnum;
   });
-  return pool;
+  _scopePoolCache = pool; _scopePoolKey = cacheKey;
+  return pool.slice();
 }
+var _scopeThemesCache = {}, _scopeThemesLen = -1;
 function scopeThemes(subject){
+  if(_scopeThemesLen !== QUESTIONS.length){ _scopeThemesCache = {}; _scopeThemesLen = QUESTIONS.length; }
+  if(_scopeThemesCache[subject]) return _scopeThemesCache[subject];
   var set = {};
   QUESTIONS.forEach(function(q){ if(q.subject === subject) set[q.theme || "その他"] = 1; });
-  return Object.keys(set);
+  return (_scopeThemesCache[subject] = Object.keys(set));
 }
 function scopeLabel(s){
   var parts = [];
@@ -4282,17 +4342,17 @@ function renderScopeCard(){
   ], s.target, "target", s.exam, false);
   var yearItems = [{ v:"all", t:"全年度" }].concat(YEARS.map(function(y){ return { v:y, t:y }; }));
   html += chipRow("年度", yearItems, s.year, "year", false, true);
-  var secBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
   var secLabel = s.section === "all" ? "すべて" : s.section;
-  var secPool = s.section === "all" ? secBase : secBase.filter(function(q){ return q.section === s.section; });
+  var secProgress = s.section === "all" ? progressYearText(s.year, "total")
+    : progressYearText(s.year, "section", s.section);
   html += '<div class="scope-row"><p class="scope-label">必須・A・B・C・D</p>'
     + '<button type="button" class="scope-subject-toggle" id="scopeSectionToggle" aria-expanded="' + (scopeSectionOpen ? "true" : "false") + '"' + (s.exam ? " disabled" : "") + '>'
     + '<span>' + escapeHtml(secLabel) + ' ' + (scopeSectionOpen ? "▾" : "▸") + '</span>'
-    + '<span class="m">' + progressText(secPool) + '</span></button>';
+    + '<span class="m">' + secProgress + '</span></button>';
   if(scopeSectionOpen && !s.exam){
     html += '<div class="scope-chips" role="group" aria-label="必須・A・B・C・D" style="margin-top:10px">';
-    [{ v:"all", t:"すべて", m:progressText(secBase) }].concat(SCOPE_SECTIONS.map(function(x){
-      return { v:x, t:x, m:progressText(secBase.filter(function(q){ return q.section === x; })) };
+    [{ v:"all", t:"すべて", m:progressYearText(s.year, "total") }].concat(SCOPE_SECTIONS.map(function(x){
+      return { v:x, t:x, m:progressYearText(s.year, "section", x) };
     })).forEach(function(it){
       html += '<button type="button" data-scope-key="section" data-scope-val="' + escapeHtml(String(it.v)) + '" aria-pressed="' + (String(s.section) === String(it.v) ? "true" : "false") + '">' + escapeHtml(it.t) + '<span class="m">' + escapeHtml(it.m) + '</span></button>';
     });
@@ -4301,30 +4361,27 @@ function renderScopeCard(){
   html += '</div>';
   /* 科目・分野：畳んで1行、タップで19科目グリッド */
   var subjLabel = s.subject === "all" ? "すべての科目" : s.subject + (s.theme !== "all" ? "／" + s.theme : "");
-  var yearBase = s.year === "all" ? QUESTIONS : QUESTIONS.filter(function(q){ return q.year === s.year; });
-  var subjPool = yearBase.filter(function(q){
-    return (s.subject === "all" || q.subject === s.subject) && (s.theme === "all" || (q.theme || "その他") === s.theme);
-  });
+  var subjProgress = s.subject === "all" ? progressYearText(s.year, "total")
+    : (s.theme === "all" ? progressYearText(s.year, "subject", s.subject)
+       : progressYearText(s.year, "theme", s.subject, s.theme));
   html += '<div class="scope-row"><p class="scope-label">科目・分野</p>'
     + '<button type="button" class="scope-subject-toggle" id="scopeSubjectToggle" aria-expanded="' + (scopeSubjectOpen ? "true" : "false") + '"' + (s.exam ? " disabled" : "") + '>'
     + '<span>' + escapeHtml(subjLabel) + ' ' + (scopeSubjectOpen ? "▾" : "▸") + '</span>'
-    + '<span class="m">' + progressText(subjPool) + '</span></button>';
+    + '<span class="m">' + subjProgress + '</span></button>';
   if(scopeSubjectOpen && !s.exam){
     html += '<div class="scope-grid">';
-    html += '<button type="button" data-scope-key="subject" data-scope-val="all" aria-pressed="' + (s.subject === "all" ? "true" : "false") + '"><span class="t">すべての科目</span><span class="m">' + progressText(yearBase) + '</span></button>';
+    html += '<button type="button" data-scope-key="subject" data-scope-val="all" aria-pressed="' + (s.subject === "all" ? "true" : "false") + '"><span class="t">すべての科目</span><span class="m">' + progressYearText(s.year, "total") + '</span></button>';
     SUBJECTS.forEach(function(sub){
-      var list = yearBase.filter(function(q){ return q.subject === sub; });
-      html += '<button type="button" data-scope-key="subject" data-scope-val="' + escapeHtml(sub) + '" aria-pressed="' + (s.subject === sub ? "true" : "false") + '"><span class="t">' + escapeHtml(sub) + '</span><span class="m">' + progressText(list) + '</span></button>';
+      html += '<button type="button" data-scope-key="subject" data-scope-val="' + escapeHtml(sub) + '" aria-pressed="' + (s.subject === sub ? "true" : "false") + '"><span class="t">' + escapeHtml(sub) + '</span><span class="m">' + progressYearText(s.year, "subject", sub) + '</span></button>';
     });
     html += '</div>';
     if(s.subject !== "all"){
       var themes = scopeThemes(s.subject);
       html += '<div class="scope-chips" role="group" aria-label="分野" style="margin-top:10px">';
-      html += '<button type="button" data-scope-key="theme" data-scope-val="all" aria-pressed="' + (s.theme === "all" ? "true" : "false") + '">すべての分野<span class="m">' + progressText(yearBase.filter(function(q){ return q.subject === s.subject; })) + '</span></button>';
+      html += '<button type="button" data-scope-key="theme" data-scope-val="all" aria-pressed="' + (s.theme === "all" ? "true" : "false") + '">すべての分野<span class="m">' + progressYearText(s.year, "subject", s.subject) + '</span></button>';
       themes.forEach(function(t){
-        var list = yearBase.filter(function(q){ return q.subject === s.subject && (q.theme || "その他") === t; });
         var paw = hasPaw(pawKeyTheme(s.subject, t)) ? " 🐾" : "";
-        html += '<button type="button" data-scope-key="theme" data-scope-val="' + escapeHtml(t) + '" aria-pressed="' + (s.theme === t ? "true" : "false") + '">' + escapeHtml(t) + paw + '<span class="m">' + progressText(list) + '</span></button>';
+        html += '<button type="button" data-scope-key="theme" data-scope-val="' + escapeHtml(t) + '" aria-pressed="' + (s.theme === t ? "true" : "false") + '">' + escapeHtml(t) + paw + '<span class="m">' + progressYearText(s.year, "theme", s.subject, t) + '</span></button>';
       });
       html += '</div>';
     }
