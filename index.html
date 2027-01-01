@@ -7243,7 +7243,7 @@ function ktPoolPump(){
                   function(e){ ktPoolActive--; job.reject(e); ktPoolPump(); });
   }
 }
-var KT_SPLIT_YEARS = {"66":2,"67":2,"68":2,"69":2,"70":2,"71":2,"72":2,"73":2,"74":2,"75":2,"76":2,"77":2};
+var KT_SPLIT_YEARS = {"66":2,"67":2,"68":3,"69":2,"70":2,"71":2,"72":3,"73":2,"74":2,"75":3,"76":2,"77":2};
 function ktLoadYear(yy){
   return ktPooled(function(){
     var parts = KT_SPLIT_YEARS[yy] || 1, jobs = [];
